@@ -69,6 +69,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
     <div class="grid" id="obAge"></div>
     <h3 id="obP">Tu utilises un stylet ?</h3>
     <div class="grid" id="obPen"></div>
+    <h3 id="obG">Ton guide et sa voix</h3>
+    <div class="grid" id="obGd"></div>
     <button class="btn" id="obGo" disabled>Décoller !</button>
   </div>
 </section>
@@ -196,7 +198,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 #wipe{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,#fff 0,var(--tc) 18%,transparent 62%)}#wipe.go{animation:wp .75s ease-out}@keyframes wp{0%{opacity:1;transform:scale(.15)}60%{opacity:.9}100%{opacity:0;transform:scale(3.2)}}
 </style>
 <section id="md" class="scr" hidden><div class="mdb" id="mdb"></div></section>
-<div id="toast"></div><div id="wipe"></div>
+<div id="toast"></div>
+<style>
+#guide{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));z-index:6;display:flex;align-items:flex-end;gap:10px;pointer-events:none}
+#gdBtn{pointer-events:auto;position:relative;width:76px;height:76px;border-radius:50%;padding:0;background:radial-gradient(circle at 50% 35%,#2a3a86,#0d1433);border:2px solid #ffd23f88;box-shadow:0 8px 24px #0009;overflow:hidden;flex:none}
+#gdBtn canvas{display:block;width:100%;height:100%}
+#gdBtn::after{content:"?";position:absolute;right:2px;top:2px;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#1a1300;font:700 14px/22px Fredoka,Nunito,sans-serif}
+#guide.on #gdBtn{width:170px;height:220px;border-radius:26px;background:radial-gradient(circle at 50% 30%,#2b3d92cc,#0d1433cc)}
+#guide.on #gdBtn::after{display:none}
+#gdBub{pointer-events:auto;width:min(340px,calc(100vw - 210px));background:#f7f8ff;color:#141a33;border-radius:20px 20px 20px 4px;padding:14px 16px;box-shadow:0 14px 40px #000a;margin-bottom:24px;animation:pop .35s ease}
+#gdBub b{font:600 15px Fredoka,Nunito,sans-serif;color:#5b45d6}#gdBub p{margin:6px 0 10px;font-size:16px;line-height:1.45}#gdH{font-weight:800;font-size:14px;color:#0a7d74;margin:4px 0 0}
+#gdBub .r{display:flex;gap:8px;flex-wrap:wrap}#gdBub .r button{min-height:44px;padding:8px 14px;border-radius:12px;font-weight:800;font-size:14px;background:#e9ecff;color:#141a33}#gdBub .r button:first-child{background:#ffd23f}
+@keyframes pop{from{transform:scale(.6) translateY(20px);opacity:0}}
+@media (max-width:560px){#guide{flex-direction:column;align-items:flex-start}#guide.on #gdBtn{width:120px;height:156px}#gdBub{width:calc(100vw - 20px);order:-1;margin:0;border-radius:20px 20px 20px 4px}}
+</style>
+<div id="guide"><button id="gdBtn" aria-label="Guide"><canvas id="gdc"></canvas></button><div id="gdBub" hidden><b id="gdName"></b><p id="gdH" hidden></p><p id="gdTxt"></p><div class="r"><button id="gdMore"></button><button id="gdBye"></button></div></div></div><div id="wipe"></div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
@@ -210,7 +226,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 {
 /* ================= STATE ================= */
 const KEY='eureka.v1';
-let S={lang:null,age:null,stylus:false,voice:true,q:'auto',done:{},coll:[],rev:[],xp:0};
+let S={lang:null,age:null,stylus:false,voice:true,q:'auto',vg:'f',vr:.9,done:{},coll:[],rev:[],xp:0};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S=Object.assign(S,s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const LI=()=>S.lang==='en'?1:0;
@@ -231,35 +247,39 @@ const ding=()=>{tone([660,880,1320]);vib([18,40,18])},buzz=()=>{tone([220,180],.
 function whoosh(d){try{const A=actx(),t=A.currentTime,o=A.createOscillator(),g=A.createGain(),f=A.createBiquadFilter();o.type='sawtooth';o.frequency.setValueAtTime(55,t);o.frequency.exponentialRampToValueAtTime(380,t+d*.5);o.frequency.exponentialRampToValueAtTime(45,t+d);f.type='lowpass';f.frequency.value=800;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.07,t+d*.4);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(f).connect(g).connect(A.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
 /* Natural voices: pre-generated neural audio (voice/<key>.mp3 listed in voice/manifest.json); device speech as fallback */
 const hashK=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)};
-let VOICES={};fetch('voice/manifest.json').then(r=>r.ok?r.json():{}).then(j=>{VOICES=j||{}}).catch(()=>{});
+let SPR={};fetch('voice/sprites.json').then(r=>r.ok?r.json():{}).then(j=>{SPR=j||{}}).catch(()=>{});const SPA={};let sprT=0;
+function sprAudio(n){if(!SPA[n]){const a=new Audio('voice/'+n+'.mp3');a.preload='auto';a.preservesPitch=true;SPA[n]=a}return SPA[n]}
 let curAudio=null;
 function say(txt){
   if(!S.voice||!txt)return;hush();
   const L=S.lang==='en'?'en':'fr',k=hashK(L+'|'+txt);
-  if(VOICES[k]){try{curAudio=new Audio('voice/'+VOICES[k]);curAudio.play().catch(()=>sayTTS(txt))}catch(e){sayTTS(txt)}return}
+  const ve=SPR[k],c=ve&&(ve[S.vg==='m'?'m':'f']||null);
+  if(c){const a=sprAudio(c[0]);curAudio=a;const r=S.vr||.9;const go=()=>{try{a.playbackRate=r;a.currentTime=c[1];a.play().then(()=>{clearTimeout(sprT);sprT=setTimeout(()=>{if(curAudio===a)a.pause()},c[2]/r*1000+120)}).catch(()=>sayTTS(txt))}catch(e){sayTTS(txt)}};if(a.readyState>=1)go();else{a.addEventListener('loadedmetadata',go,{once:true});a.load()}return}
   sayTTS(txt);
 }
 function sayTTS(txt){
+  const CT=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.TextToSpeech;
+  if(CT){try{CT.stop().catch(()=>{});CT.speak({text:txt.replace(/[₀-₉]/g,c=>'0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]),lang:S.lang==='en'?'en-GB':'fr-BE',rate:(S.vr||.9),pitch:S.vg==='m'?.85:1.08,volume:1,category:'playback'}).catch(()=>{})}catch(e){}return}
   if(!('speechSynthesis' in window))return;
   try{const u=new SpeechSynthesisUtterance(txt.replace(/[₀-₉]/g,c=>'0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]).replace(/[⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹]/g,' '));
   const L=S.lang==='en'?'en':'fr';u.lang=L==='en'?'en-GB':'fr-BE';
   const vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith(L));
-  const pref=v=>(/natural|premium|enhanced|neural|online/i.test(v.name)?4:0)+(/google/i.test(v.name)?2:0)+(/be/i.test(v.lang)?1:0);
+  const FEM=/female|femme|woman|charline|denise|julie|marie|amelie|audrey|aurelie|celine|lea|hortense|eloise|vivienne|libby|sonia|maisie|serena|kate|emma|samantha|ava|zira|hazel|susan/i,MAS=/male|homme|man\b|gerard|henri|thomas|daniel|paul|claude|remy|ryan|george|arthur|guy|alex|fred|david|mark|james/i;const pref=v=>(/natural|premium|enhanced|neural|online/i.test(v.name)?4:0)+(/google/i.test(v.name)?2:0)+(/be/i.test(v.lang)?1:0)+((S.vg==='m'?MAS:FEM).test(v.name)?8:0);
   u.voice=vs.sort((a,b)=>pref(b)-pref(a))[0]||null;
-  u.rate=S.age==='k'?.93:1;speechSynthesis.speak(u)}catch(e){}
+  u.rate=(S.vr||.9)*(S.age==='k'?.95:1);speechSynthesis.speak(u)}catch(e){}
 }
-const hush=()=>{try{curAudio&&curAudio.pause();curAudio=null;speechSynthesis.cancel()}catch(e){}};
+const hush=()=>{try{clearTimeout(sprT);curAudio&&curAudio.pause();curAudio=null;const CT=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.TextToSpeech;if(CT)CT.stop().catch(()=>{});else speechSynthesis.cancel()}catch(e){}};
 if('speechSynthesis' in window)try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
-let toastT=0;function toast(m,bad){const t=$('toast');t.textContent=m;t.style.background=bad?'var(--bad)':'var(--ok)';t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200)}
+let toastT=0;function toast(m,bad){const t=$('toast');t.textContent=m;t.style.background=bad?'var(--bad)':'var(--ok)';t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3600)}
 
 /* ================= RENDERER ================= */
 let READY=false;
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
 const cvs=renderer.domElement;$('gl').appendChild(cvs);
 let mode='gal';
 const comp=new EffectComposer(renderer);const RP=new RenderPass(new THREE.Scene(),new THREE.PerspectiveCamera());comp.addPass(RP);
-const bloom=new UnrealBloomPass(new THREE.Vector2(512,512),.85,.55,.8);comp.addPass(bloom);comp.addPass(new OutputPass());
+const bloom=new UnrealBloomPass(new THREE.Vector2(512,512),.42,.4,.9);comp.addPass(bloom);comp.addPass(new OutputPass());
 const Q={lvl:0,bloom:true};
 function applyQ(){const d=devicePixelRatio||1;let pr=Math.min(d,2),bl=true;if(S.q==='eco'){pr=1;bl=false}else if(S.q!=='max'){if(Q.lvl>=1)pr=Math.max(1,Math.min(d,1.3));if(Q.lvl>=2)bl=false}renderer.setPixelRatio(pr);comp.setPixelRatio(pr);bloom.enabled=bl;Q.bloom=bl;resize()}
 function resize(){if(!READY)return;const p=cvs.parentElement;const w=p.clientWidth||innerWidth,h=p.clientHeight||innerHeight;renderer.setSize(w,h,false);comp.setSize(w,h);const c=mode==='lab'?LAB.cam:G.cam;c.aspect=w/h;c.updateProjectionMatrix()}
@@ -412,9 +432,9 @@ const addSprite=(par,col,s,pos)=>{const sp=new THREE.Sprite(new THREE.SpriteMate
 float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){float v=0.,a=.5;for(int k=0;k<5;k++){v+=a*n3(p);p*=2.03;a*=.5;}return v;}
-void main(){vec3 p=normalize(vP)*2.2;float f=fbm(p+vec3(0.,t*.12,t*.05));f=fbm(p*1.6+f*2.2-vec3(t*.07));vec3 c=mix(vec3(.95,.28,.02),vec3(1.,.82,.35),smoothstep(.25,.75,f));c+=pow(smoothstep(.55,.9,f),2.)*vec3(1.,.95,.7);float rim=pow(1.-max(dot(normalize(vN),vV),0.),2.5);c+=rim*vec3(1.,.45,.1)*1.5;gl_FragColor=vec4(c*1.7,1.);}`});
+void main(){vec3 p=normalize(vP)*2.2;float f=fbm(p+vec3(0.,t*.12,t*.05));f=fbm(p*1.6+f*2.2-vec3(t*.07));vec3 c=mix(vec3(.95,.28,.02),vec3(1.,.82,.35),smoothstep(.25,.75,f));c+=pow(smoothstep(.55,.9,f),2.)*vec3(1.,.95,.7);float rim=pow(1.-max(dot(normalize(vN),vV),0.),2.5);c+=rim*vec3(1.,.45,.1)*1.5;gl_FragColor=vec4(c*1.1,1.);}`});
  G.scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.5,64,48),G.sunMat));
- addSprite(G.scene,'rgba(255,200,90,.95)',9);addSprite(G.scene,'rgba(255,120,40,.35)',22);
+ addSprite(G.scene,'rgba(255,200,90,.55)',8);addSprite(G.scene,'rgba(255,120,40,.18)',18);
  G.scene.add(new THREE.PointLight(0xfff0d0,4.2,0,0));G.scene.add(new THREE.AmbientLight(0x8090ff,.32));
  /* planets */
  THEMES.forEach((th,i)=>{
@@ -453,7 +473,7 @@ void main(){vec3 p=normalize(vP)*2.2;float f=fbm(p+vec3(0.,t*.12,t*.05));f=fbm(p
 }
 /* hyperspace */
 const WARP={t:-1,dur:2.6,s:[]};
-{const n=700,pos=new Float32Array(n*6),col=new Float32Array(n*6),r=rng(3);for(let i=0;i<n;i++){const a=r()*6.283,rad=1.5+r()*26;WARP.s.push({x:Math.cos(a)*rad,y:Math.sin(a)*rad,z:-r()*220});const c=new THREE.Color().setHSL(.55+r()*.2,.8,.75);col.set([c.r*1.6,c.g*1.6,c.b*1.6,c.r*.05,c.g*.05,c.b*.05],i*6)}
+{const n=700,pos=new Float32Array(n*6),col=new Float32Array(n*6),r=rng(3);for(let i=0;i<n;i++){const a=r()*6.283,rad=1.5+r()*26;WARP.s.push({x:Math.cos(a)*rad,y:Math.sin(a)*rad,z:-r()*220});const c=new THREE.Color().setHSL(.55+r()*.2,.8,.75);col.set([c.r,c.g,c.b,c.r*.03,c.g*.03,c.b*.03],i*6)}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));WARP.l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));WARP.l.frustumCulled=false;WARP.l.visible=false;G.cam.add(WARP.l)}
 const WFROM=new V3(0,70,190),WTO=new V3(0,10,24);
 function warp(d){WARP.t=0;WARP.dur=d;WARP.l.visible=true;G.tw=null;G.focus=-1;gc.autoRotate=true;G.cam.position.copy(WFROM);gc.target.set(0,0,0);whoosh(d)}
@@ -461,7 +481,7 @@ function warpUpdate(dt){WARP.t+=dt;const u=Math.min(1,WARP.t/WARP.dur);const sp=
  WARP.s.forEach((s,i)=>{s.z+=sp*dt;if(s.z>2)s.z-=220;a[i*6]=s.x;a[i*6+1]=s.y;a[i*6+2]=s.z;a[i*6+3]=s.x;a[i*6+4]=s.y;a[i*6+5]=s.z-len});WARP.l.geometry.attributes.position.needsUpdate=true;WARP.l.material.opacity=1-Math.pow(u,4);
  const k=1-Math.pow(1-u,3);G.cam.position.lerpVectors(WFROM,WTO,k);G.cam.fov=50+55*Math.sin(Math.PI*u)*(1-u*.3);G.cam.updateProjectionMatrix();G.cam.lookAt(0,0,0);
  if(u>=1){WARP.t=-1;WARP.l.visible=false;G.cam.fov=50;G.cam.updateProjectionMatrix();gc.update()}}
-function shootUpdate(dt){if(Q.bloom&&Math.random()<dt*.3&&G.shoot.length<3){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array([1.5,1.5,1.5,0,0,0]),3));const l=new THREE.Line(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending}));l.frustumCulled=false;G.scene.add(l);G.shoot.push({l,p:new V3((Math.random()-.5)*300,60+Math.random()*80,-150-Math.random()*150),v:new V3(-80-Math.random()*80,-40-Math.random()*30,(Math.random()-.5)*40),t:0})}
+function shootUpdate(dt){if(Q.bloom&&Math.random()<dt*.3&&G.shoot.length<3){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array([.9,.9,.9,0,0,0]),3));const l=new THREE.Line(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending}));l.frustumCulled=false;G.scene.add(l);G.shoot.push({l,p:new V3((Math.random()-.5)*300,60+Math.random()*80,-150-Math.random()*150),v:new V3(-80-Math.random()*80,-40-Math.random()*30,(Math.random()-.5)*40),t:0})}
  G.shoot=G.shoot.filter(s=>{s.t+=dt;s.p.addScaledVector(s.v,dt);const a=s.l.geometry.attributes.position.array,tl=s.p.clone().addScaledVector(s.v,-.14);a.set([s.p.x,s.p.y,s.p.z,tl.x,tl.y,tl.z]);s.l.geometry.attributes.position.needsUpdate=true;s.l.material.opacity=1-s.t/1.2;if(s.t>1.2){G.scene.remove(s.l);s.l.geometry.dispose();return false}return true})}
 function playableCount(th){return th.m.filter(e=>typeof e==='string').length}
 function doneCount(th){return th.m.filter(e=>typeof e==='string'&&S.done[e]).length}
@@ -483,10 +503,10 @@ const LAB={scene:new THREE.Scene(),cam:new THREE.PerspectiveCamera(45,1,.05,200)
  s.add(new THREE.HemisphereLight(0xcfe0ff,0x1a1540,.55));const d=new THREE.DirectionalLight(0xffffff,1.5);d.position.set(3,6,5);s.add(d);const d2=new THREE.DirectionalLight(0x66e0ff,.9);d2.position.set(-4,2,-5);s.add(d2);
  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');const g=x.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,'rgba(120,160,255,.35)');g.addColorStop(.7,'rgba(80,110,255,.08)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,256,256);x.strokeStyle='rgba(160,190,255,.35)';x.lineWidth=2;for(const r of[60,95,124]){x.beginPath();x.arc(128,128,r,0,6.3);x.stroke()}
  const t=new THREE.CanvasTexture(c);const ped=new THREE.Mesh(new THREE.CircleGeometry(4,64),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));ped.rotation.x=-Math.PI/2;ped.position.y=-1.7;s.add(ped);
- const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,.018,8,160),new THREE.MeshBasicMaterial({color:0x7fa0ff}));ring.rotation.x=Math.PI/2;ring.position.y=-1.69;s.add(ring);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,.018,8,160),new THREE.MeshBasicMaterial({color:0x4a62b0}));ring.rotation.x=Math.PI/2;ring.position.y=-1.69;s.add(ring);
  const dn=260,dp=new Float32Array(dn*3);for(let i=0;i<dn;i++)dp.set([(Math.random()-.5)*18,(Math.random()-.5)*9,(Math.random()-.5)*14],i*3);const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));LAB.dust=new THREE.Points(dg,new THREE.PointsMaterial({color:0x9fb8ff,size:.03,transparent:true,opacity:.6,depthWrite:false}));s.add(LAB.dust);
  LAB.base=s.children.length}
-function burst(){const n=180,p=new Float32Array(n*3),c=new Float32Array(n*3),v=[];for(let i=0;i<n;i++){const col=new THREE.Color().setHSL(Math.random(),.95,.62).multiplyScalar(1.6);c.set([col.r,col.g,col.b],i*3);v.push(new V3((Math.random()-.5)*5,Math.random()*5+2,(Math.random()-.5)*5))}
+function burst(){const n=180,p=new Float32Array(n*3),c=new Float32Array(n*3),v=[];for(let i=0;i<n;i++){const col=new THREE.Color().setHSL(Math.random(),.85,.6);c.set([col.r,col.g,col.b],i*3);v.push(new V3((Math.random()-.5)*5,Math.random()*5+2,(Math.random()-.5)*5))}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));const m=new THREE.Points(g,new THREE.PointsMaterial({size:.09,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));LAB.scene.add(m);LAB.fx.push({m,v,t:0})}
 function fxUpdate(dt){LAB.fx=LAB.fx.filter(f=>{f.t+=dt;const a=f.m.geometry.attributes.position;for(let i=0;i<f.v.length;i++){f.v[i].y-=6*dt;a.array[i*3]+=f.v[i].x*dt;a.array[i*3+1]+=f.v[i].y*dt;a.array[i*3+2]+=f.v[i].z*dt}a.needsUpdate=true;f.m.material.opacity=Math.max(0,1-f.t/1.8);if(f.t>1.8){LAB.scene.remove(f.m);f.m.geometry.dispose();return false}return true})}
 function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e}
@@ -515,7 +535,7 @@ LABS.states=ctx=>{
   if(ns==='l')seenL=true;st=ns;ctx.hud(`<span class="hb big">${v} °C</span><span class="hb">${T(names[st])}</span>${st==='s'&&S.age!=='k'?`<span class="hb">${T(['Pointillés : liaisons hydrogène','Dotted lines: hydrogen bonds'])}</span>`:''}`)}
  sR.oninput=()=>setT(+sR.value,true);setT(-20,false);
  return{update(dt,time){
-  if(ctx.demo){const v=Math.round(55+95*Math.sin(time*.45-1.2));if(v!==T0)setT(v,false)}
+  if(ctx.demo){const v=Math.round(55+95*Math.sin(time*.26-1.2));if(v!==T0)setT(v,false)}
   const k=(T0+40)/190,sp=.5+k*3.4;edgeM.color.lerp(ec[st],.06);
   if(st==='s'){const a=.012+.05*k;for(const q of P){q.p.lerp(tmp.set(q.l.x+(Math.random()-.5)*a,q.l.y+(Math.random()-.5)*a,q.l.z+(Math.random()-.5)*a),.25);q.v.set(0,0,0);q.q.slerp(q.q0,.15);q.w.set(0,0,0)}}
   else{for(const q of P){const kk=sp*dt*14;q.v.x+=(Math.random()-.5)*kk;q.v.y+=(Math.random()-.5)*kk;q.v.z+=(Math.random()-.5)*kk;if(st==='l'){q.v.y-=5*dt;q.v.multiplyScalar(.94);const L=q.v.length();if(L>sp*.6)q.v.multiplyScalar(sp*.6/L)}else{const L=q.v.length()||1;q.v.multiplyScalar(sp*1.4/L)}
@@ -535,10 +555,10 @@ const STB={1:[0,1],2:[1,2],3:[3,4],4:[5],5:[5,6],6:[6,7],7:[7,8],8:[8,9,10],9:[1
 LABS.atom=ctx=>{
  const {scene,cam,ui}=ctx;cam.position.set(0,2.2,7.5);
  let p=1,n=0,e=1,model='bohr';const g=new THREE.Group();scene.add(g);const nuc=new THREE.Group();g.add(nuc);
- const pm=PM(0xff4d5a,{emissive:0x5a0a12,emissiveIntensity:.7}),nm=PM(0xb8c2d8),em=new THREE.MeshStandardMaterial({color:0xa0f4ff,emissive:0x35d8ff,emissiveIntensity:2.6});
+ const pm=PM(0xff4d5a,{emissive:0x5a0a12,emissiveIntensity:.7}),nm=PM(0xb8c2d8),em=new THREE.MeshStandardMaterial({color:0xa0f4ff,emissive:0x35d8ff,emissiveIntensity:1.2});
  const shells=[],eMesh=[],TR=[];const CAP=[2,8,8,2];
  for(let s=0;s<4;s++){const r=1.15+s*.72;const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.011,8,160),new THREE.MeshBasicMaterial({color:0x7fa8ff,transparent:true,opacity:.5}));ring.rotation.x=Math.PI/2+(s-1.5)*.25;ring.rotation.y=s*.6;g.add(ring);shells.push({ring,r,eu:new THREE.Euler(ring.rotation.x-Math.PI/2,ring.rotation.y,0)})}
- for(let i=0;i<20;i++){const m=new THREE.Mesh(sphG,em);m.scale.setScalar(.085);g.add(m);eMesh.push(m);const nn=28,pos=new Float32Array(nn*3),col=new Float32Array(nn*3);for(let j=0;j<nn;j++){const f=Math.pow(1-j/nn,1.6);col.set([.35*f,1.1*f,1.4*f],j*3)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));const line=new THREE.Line(geo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));line.frustumCulled=false;g.add(line);TR.push({line,pos,n:nn,init:false,lx:new V3()})}
+ for(let i=0;i<20;i++){const m=new THREE.Mesh(sphG,em);m.scale.setScalar(.085);g.add(m);eMesh.push(m);const nn=28,pos=new Float32Array(nn*3),col=new Float32Array(nn*3);for(let j=0;j<nn;j++){const f=Math.pow(1-j/nn,1.6);col.set([.25*f,.75*f,.95*f],j*3)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));const line=new THREE.Line(geo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));line.frustumCulled=false;g.add(line);TR.push({line,pos,n:nn,init:false,lx:new V3()})}
  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(255,110,130,.85)'),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));g.add(glow);
  let cloud=null;const cloudM=new THREE.PointsMaterial({size:.05,color:0x6ee7ff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false});
  function buildCloud(){if(cloud){g.remove(cloud);cloud.geometry.dispose();cloud=null}if(model!=='cloud'||!e)return;const pts=[],d=new V3();let rem=e;
@@ -561,7 +581,7 @@ LABS.atom=ctx=>{
  const upd=()=>{rows.forEach(r=>r.up());ui.querySelector('#aColl').textContent=S.coll.join(' · ')||'—'};
  build();info();upd();let dT=0,dk=0;const v=new V3();
  return{update(dt,time){
-  if(ctx.demo){dT+=dt;if(dT>.55){dT=0;const seq=[[1,0,1],[1,0,1],[2,2,2],[3,4,3],[4,5,4],[5,6,5],[6,6,6],[6,6,6],[6,6,6]];const s=seq[dk%seq.length];dk++;if(s[0]!==p||s[1]!==n||s[2]!==e){p=s[0];n=s[1];e=s[2];build();buildCloud();info();upd()}}}
+  if(ctx.demo){dT+=dt;if(dT>1.15){dT=0;const seq=[[1,0,1],[1,0,1],[2,2,2],[3,4,3],[4,5,4],[5,6,5],[6,6,6],[6,6,6],[6,6,6]];const s=seq[dk%seq.length];dk++;if(s[0]!==p||s[1]!==n||s[2]!==e){p=s[0];n=s[1];e=s[2];build();buildCloud();info();upd()}}}
   nuc.rotation.y+=dt*.4;glow.material.opacity=.75+.25*Math.sin(time*3);
   if(model==='cloud'){shells.forEach(s=>s.ring.material.opacity=0);eMesh.forEach(m=>m.visible=false);TR.forEach(t=>{t.line.visible=false;t.init=false});if(cloud)cloud.rotation.y+=dt*.15;return}
   let k=0;
@@ -591,7 +611,7 @@ function placeBond(b,a,c){const d=c.clone().sub(a),L=d.length();b.position.copy(
 LABS.molecules=ctx=>{
  const {scene,cam,ui}=ctx;cam.position.set(0,1,6);
  const cnt={H:0,C:0,N:0,O:0},MAX={H:8,C:3,N:2,O:3};const g=new THREE.Group();scene.add(g);let atoms=[],bonds=[],cur=null;
- const eM=new THREE.MeshStandardMaterial({color:0xfff3a0,emissive:0xffcc33,emissiveIntensity:2.6});
+ const eM=new THREE.MeshStandardMaterial({color:0xfff3a0,emissive:0xffcc33,emissiveIntensity:1.1});
  const mid=new V3(),dir=new V3(),p1=new V3(),p2=new V3(),UP=new V3(0,1,0),XA=new V3(1,0,0);
  function sync(){for(const e of['H','C','N','O']){let have=atoms.filter(a=>a.e===e);while(have.length<cnt[e]){const m=new THREE.Mesh(sphG,amat(e));m.scale.setScalar(AT[e].r);const a={e,m,home:new V3((Math.random()-.5)*3.6,(Math.random()-.5)*2.4,(Math.random()-.5)*2),ph:Math.random()*6,tg:null};m.position.copy(a.home).multiplyScalar(1.4);g.add(m);atoms.push(a);have.push(a)}while(have.length>cnt[e]){const a=have.pop();g.remove(a.m);atoms=atoms.filter(x=>x!==a)}}
   bonds.forEach(b=>{g.remove(b.m);b.el.forEach(x=>g.remove(x))});bonds=[];atoms.forEach(a=>a.tg=null);
@@ -606,7 +626,7 @@ LABS.molecules=ctx=>{
  const clr=el('button','tog',T(['Tout effacer','Clear all']));clr.onclick=()=>{for(const k in cnt)cnt[k]=0;sync();rows.forEach(r=>r.up())};lc.appendChild(clr);ui.appendChild(lc);
  sync();
  return{update(dt,time){
-  if(ctx.demo&&!cur&&time>1.2){cnt.H=2;cnt.O=1;sync();rows.forEach(r=>r.up())}
+  if(ctx.demo&&!cur&&time>2.5){cnt.H=2;cnt.O=1;sync();rows.forEach(r=>r.up())}
   for(const a of atoms){const tgt=a.tg||a.home.clone().add(new V3(Math.sin(time+a.ph)*.15,Math.cos(time*.8+a.ph)*.15,0));a.m.position.lerp(tgt,1-Math.exp(-dt*5))}
   for(const b of bonds){const A=b.a.m.position,C=b.b.m.position;placeBond(b.m,A,C);mid.addVectors(A,C).multiplyScalar(.5);dir.subVectors(C,A).normalize();p1.crossVectors(dir,Math.abs(dir.y)<.9?UP:XA).normalize();p2.crossVectors(dir,p1);
    b.el.forEach((x,j)=>{const pi=j>>1,ph=time*4+j*Math.PI+pi*2.1,off=(pi-(b.o-1)/2)*.13;x.position.copy(mid).addScaledVector(dir,Math.sin(time*2.3+pi)*.12).addScaledVector(p1,Math.cos(ph)*.07+off).addScaledVector(p2,Math.sin(ph)*.07)})}
@@ -630,7 +650,7 @@ const SUB=[
 function solvePH(list,V){if(!list.length)return 7;const Kw=1e-14;const f=pH=>{const H=10**-pH;let pos=H,neg=Kw/H;for(const s of list){const c=s.mol/V;if(s.t==='wa'){const Ka=10**-s.pK;neg+=c*Ka/(Ka+H)}else if(s.t==='wb'){const Ka=10**-s.pK;pos+=c*H/(H+Ka)}else if(s.t==='na')pos+=c;else if(s.t==='dip'){const a=10**-s.k1,b=10**-s.k2,D=H*H+H*a+a*b;neg+=c*(H*a+2*a*b)/D}}return pos-neg};let lo=0,hi=14;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(f(m)>0)lo=m;else hi=m}return(lo+hi)/2}
 const CAB=[[1,'#d81b4a'],[3,'#e8467c'],[4,'#c0429a'],[5,'#9b4fb3'],[6,'#7d58c4'],[7,'#5b63d6'],[8,'#3f7fe0'],[9,'#2aa3b8'],[10,'#2fbf8a'],[11,'#5fcf4a'],[12,'#a8d63a'],[13,'#e6d42c']];
 function cabCol(pH){if(pH<=1)return new THREE.Color(CAB[0][1]);for(let i=1;i<CAB.length;i++)if(pH<=CAB[i][0]){const[a,ca]=CAB[i-1],[b,cb]=CAB[i];return new THREE.Color(ca).lerp(new THREE.Color(cb),(pH-a)/(b-a))}return new THREE.Color(CAB.at(-1)[1])}
-function glassMats(){return[new THREE.MeshPhysicalMaterial({color:0xdff0ff,transparent:true,opacity:.13,roughness:.03,metalness:0,clearcoat:1,side:THREE.DoubleSide,depthWrite:false}),(()=>{const f=fresnelMat(0xcfe8ff,2.2,1.1);f.side=THREE.DoubleSide;return f})()]}
+function glassMats(){return[new THREE.MeshPhysicalMaterial({color:0xdff0ff,transparent:true,opacity:.13,roughness:.03,metalness:0,clearcoat:1,side:THREE.DoubleSide,depthWrite:false}),(()=>{const f=fresnelMat(0xcfe8ff,2.4,.7);f.side=THREE.DoubleSide;return f})()]}
 LABS.ph=ctx=>{
  const {scene,cam,ui}=ctx;cam.position.set(0,1.6,5.8);
  const g=new THREE.Group();scene.add(g);
@@ -668,7 +688,7 @@ LABS.ph=ctx=>{
  q('#phClr').onclick=()=>{mix=[];fizz=0;calc()};
  calc();let dS=0;const dm=new THREE.Object3D(),W=new THREE.Color(1,1,1);
  return{update(dt,time){
-  if(ctx.demo){dS+=dt;if(dS>1.6&&!mix.length)add(0);if(dS>2.3&&mix.length&&mix[0].n<2)add(0);if(dS>3.6&&!ind){ind=true;pour('#6b3fa0');setTimeout(calc,420)}if(dS>6&&mix.length===1){add(7)}if(dS>6.8&&mix.length===2&&mix[1].n<3)add(7)}
+  if(ctx.demo){dS+=dt;if(dS>2.5&&!mix.length)add(0);if(dS>4&&mix.length&&mix[0].n<2)add(0);if(dS>6.5&&!ind){ind=true;pour('#6b3fa0');setTimeout(calc,420)}if(dS>10&&mix.length===1){add(7)}if(dS>11.5&&mix.length===2&&mix[1].n<3)add(7)}
   lm.color.lerp(tgtCol,1-Math.exp(-dt*2.5));topM.color.copy(lm.color).lerp(W,.35);
   body.scale.y+=(Math.max(.001,hT)-body.scale.y)*(1-Math.exp(-dt*4));top.position.y=body.scale.y;top.visible=body.scale.y>.02;
   lg.rotation.x=wob*Math.sin(time*9);lg.rotation.z=wob*Math.cos(time*7.3);wob*=Math.exp(-dt*2.2);
@@ -709,7 +729,7 @@ LABS.lavoisier=ctx=>{
  q('#lvGo').onclick=()=>{if(run)return;reset();run=true;q('#lvGo').disabled=true;tick()};
  hud();let dd=0;const dm=new THREE.Object3D(),tq=new THREE.Quaternion(),ax=new V3(),oA=new V3(.13,0,0),oB=new V3(-.13,0,0);
  return{update(dt,time){
-  if(ctx.demo){dd+=dt;if(dd>1.5&&!run&&t===0)run=true}
+  if(ctx.demo){dd+=dt;if(dd>3&&!run&&t===0)run=true}
   if(run){t+=dt;cup.rotation.z=Math.min(1.9,t*3);cup.position.x=Math.min(.25,t*.6);
    const rate=t>.6?Math.exp(-(t-.6)/1.3):0;
    if(!closed)lost=LOSS*(1-Math.exp(-Math.max(0,t-.6)/1.3));else pr=Math.min(1,(1-rate)*.85);
@@ -734,7 +754,7 @@ const gcd=(a,b)=>b?gcd(b,a%b):a;
 LABS.equations=ctx=>{
  const {scene,cam,ui}=ctx;cam.position.set(0,.4,7.4);
  const g=new THREE.Group();scene.add(g);const fg=new THREE.Group();scene.add(fg);let ri=0,co=RX[0].s.map(()=>1),done=false,fly=null;
- const arM=PM(0xffd23f,{emissive:0xffa000,emissiveIntensity:1});const arrow=new THREE.Group();const sh=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1,12),arM);sh.rotation.z=Math.PI/2;arrow.add(sh);const hd=new THREE.Mesh(new THREE.ConeGeometry(.16,.35,20),arM);hd.rotation.z=-Math.PI/2;hd.position.x=.6;arrow.add(hd);scene.add(arrow);
+ const arM=PM(0xffd23f,{emissive:0xffa000,emissiveIntensity:.5});const arrow=new THREE.Group();const sh=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1,12),arM);sh.rotation.z=Math.PI/2;arrow.add(sh);const hd=new THREE.Mesh(new THREE.ConeGeometry(.16,.35,20),arM);hd.rotation.z=-Math.PI/2;hd.position.x=.6;arrow.add(hd);scene.add(arrow);
  const avail=RX.map((r,i)=>i).filter(i=>RX[i].l!==1||S.age==='l');
  function molecule(f){const grp=new THREE.Group();const list=[];for(const[e,k]of Object.entries(FORM[f]))for(let i=0;i<k;i++)list.push(e);const c=list.find(e=>e!=='H'&&e!=='O')||list[0];const ci=list.indexOf(c);const rest=list.filter((_,i)=>i!==ci);
   const addA=(e,p)=>{const m=new THREE.Mesh(sphG,amat(e));m.scale.setScalar(AT[e].r*.55);m.position.copy(p);m.userData.e=e;grp.add(m)};addA(c,new V3());rest.forEach((e,i)=>{const a=i/rest.length*6.283;addA(e,new V3(Math.cos(a)*.3,Math.sin(a)*.3,0))});return grp}
@@ -757,12 +777,669 @@ LABS.equations=ctx=>{
  q('#eqF').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,d=+b.dataset.d;co[i]=Math.max(1,Math.min(9,co[i]+d));tick();render()};
  render();let dd=0;
  return{update(dt,time){
-  if(ctx.demo){dd+=dt;if(dd>1.4&&co[2]===1){co=[2,1,2];render()}}
+  if(ctx.demo){dd+=dt;if(dd>3&&co[2]===1){co=[2,1,2];render()}}
   g.children.forEach(m=>{m.rotation.y+=dt*.8;m.position.z=Math.sin(time*2+m.userData.b)*.08});
-  if(fly){fly.t+=dt/1.9;const u=Math.min(1,fly.t),k=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2,s=Math.sin(Math.PI*k);fly.list.forEach(f=>{f.mm.position.lerpVectors(f.a,f.b,k);f.mm.position.y+=s*1.1;f.mm.position.z+=s*Math.cos(f.sw)*.9;f.mm.position.x+=s*Math.sin(f.sw)*.4});arM.emissiveIntensity=1+4*Math.sin(Math.PI*u);if(u>=1){stopFly();burst();ding()}}
+  if(fly){fly.t+=dt/1.9;const u=Math.min(1,fly.t),k=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2,s=Math.sin(Math.PI*k);fly.list.forEach(f=>{f.mm.position.lerpVectors(f.a,f.b,k);f.mm.position.y+=s*1.1;f.mm.position.z+=s*Math.cos(f.sw)*.9;f.mm.position.x+=s*Math.sin(f.sw)*.4});arM.emissiveIntensity=.5+1.5*Math.sin(Math.PI*u);if(u>=1){stopFly();burst();ding()}}
  },endDemo(){stopFly();co=RX[ri].s.map(()=>1);done=false;render()}};
 };
 
+/* ================= GUIDE 3D (Prof. Lina / Prof. Max) ================= */
+const GT={
+ introF:["Coucou, je suis Prof. Lina ! Dès que tu es perdu, réveille-moi : je te guide pas à pas.","Hi, I'm Prof. Lina! Whenever you're lost, wake me up and I'll guide you step by step."],
+ introM:["Salut, je suis Prof. Max ! Dès que tu es perdu, réveille-moi : je te guide pas à pas.","Hi, I'm Prof. Max! Whenever you're lost, wake me up and I'll guide you step by step."],
+ gal:["Fais glisser ton doigt pour tourner autour de la galaxie, et pince l'écran pour zoomer. Touche une planète pour découvrir ses missions.","Slide your finger to spin around the galaxy, and pinch to zoom. Tap a planet to discover its missions."],
+ gal2:["Pour commencer, je te conseille la planète turquoise, Matière et Chimie : ses missions sont déjà prêtes.","To start, I suggest the turquoise planet, Matter and Chemistry: its missions are ready."],
+ pl:["Les missions vont de la plus facile à la plus difficile. Touche un cercle lumineux pour commencer. Les étoiles montrent ce que tu as déjà réussi.","Missions go from easiest to hardest. Tap a glowing circle to start. The stars show what you have already achieved."],
+ rev:["Tu as des questions à réviser : touche le bouton Révisions en haut. Revoir un peu chaque jour aide à retenir.","You have questions to review: tap the Reviews button at the top. A little review every day helps you remember."],
+ s0:["Commence par lire Ce qu'il faut savoir avant : ce sont les bases pour comprendre. Regarde ensuite l'animation, puis choisis ta prédiction : c'est ton hypothèse, il n'y a pas de piège.","Start by reading What you need to know first: these are the basics you need. Then watch the animation and choose your prediction: it's your hypothesis, there's no trick."],
+ s1done:["Bravo, tous les objectifs du labo sont atteints ! Passe maintenant à l'étape Comprends.","Well done, all the lab goals are complete! Now move on to the Understand step."],
+ s2:["Lis l'idée clé dans le cadre jaune. Appuie sur Écouter pour l'entendre, puis compare avec ta prédiction.","Read the key idea in the yellow box. Tap Listen to hear it, then compare it with your prediction."],
+ s3:["Prends ton temps. Si tu hésites, repense à ce que tu as vu dans le labo. Les erreurs reviendront plus tard en révision : c'est comme ça qu'on apprend.","Take your time. If you're unsure, think back to what you saw in the lab. Mistakes come back later in review: that's how we learn."],
+ g1:["Astuce : fais tourner la scène 3D avec un doigt, et zoome en pinçant avec deux doigts.","Tip: spin the 3D scene with one finger, and zoom by pinching with two fingers."],
+ g2:["Le bouton crayon ouvre ton carnet de labo : tu peux y écrire et dessiner, au doigt ou au stylet.","The pencil button opens your lab notebook: you can write and draw there, with your finger or a stylus."],
+ g3:["Si je parle trop vite, choisis une voix plus lente dans les réglages, la petite roue dentée.","If I talk too fast, choose a slower voice in the settings, the little gear wheel."]
+};
+const GH={
+ states:{melt:["Fais glisser le curseur de température vers la droite, au-delà de 0 degré.","Slide the temperature to the right, past 0 degrees."],boil:["Continue vers la droite jusqu'à 100 degrés ou plus : l'eau va bouillir.","Keep going right to 100 degrees or more: the water will boil."],cond:["Après l'ébullition, redescends doucement sous 100 degrés.","After boiling, slide gently back below 100 degrees."],frz:["Redescends encore, sous 0 degré, pour recongeler l'eau.","Go down again, below 0 degrees, to freeze the water."],p0:["Glisse lentement le curseur pour t'arrêter exactement sur 0 degré.","Slide the cursor slowly to stop exactly on 0 degrees."]},
+ atom:{H:["Mets 1 proton, 0 neutron et 1 électron avec les boutons plus et moins.","Set 1 proton, 0 neutrons and 1 electron with the plus and minus buttons."],He:["L'hélium 4, c'est 2 protons, 2 neutrons et 2 électrons.","Helium-4 is 2 protons, 2 neutrons and 2 electrons."],C12:["Le carbone 12, c'est 6 protons, 6 neutrons et 6 électrons.","Carbon-12 is 6 protons, 6 neutrons and 6 electrons."],coll:["Chaque atome neutre et stable rejoint ta collection. Essaie le lithium : 3 protons, 4 neutrons, 3 électrons. Ou l'oxygène : 8, 8 et 8.","Every neutral, stable atom joins your collection. Try lithium: 3 protons, 4 neutrons, 3 electrons. Or oxygen: 8, 8 and 8."],Na:["Le sodium 23 a 11 protons et 12 neutrons. Pour l'ion positif, garde seulement 10 électrons.","Sodium-23 has 11 protons and 12 neutrons. For the positive ion, keep only 10 electrons."],C14:["Garde 6 protons et 6 électrons, mais mets 8 neutrons.","Keep 6 protons and 6 electrons, but use 8 neutrons."],O2:["L'oxygène 16 a 8 protons et 8 neutrons. Pour l'ion oxyde, ajoute 2 électrons : 10 au total.","Oxygen-16 has 8 protons and 8 neutrons. For the oxide ion, add 2 electrons: 10 in total."]},
+ molecules:{H2O:["Mets 2 hydrogènes et 1 oxygène, et rien d'autre.","Use 2 hydrogens and 1 oxygen, and nothing else."],O2:["Mets seulement 2 oxygènes.","Use only 2 oxygens."],CO2:["Mets 1 carbone et 2 oxygènes. Pense à enlever les autres atomes.","Use 1 carbon and 2 oxygens. Remember to remove the other atoms."],CH4:["Mets 1 carbone et 4 hydrogènes.","Use 1 carbon and 4 hydrogens."],NH3:["Mets 1 azote et 3 hydrogènes.","Use 1 nitrogen and 3 hydrogens."],N2:["Mets seulement 2 azotes.","Use only 2 nitrogens."]},
+ ph:{acid:["Active l'indicateur au chou rouge, puis verse du citron ou du vinaigre : la couleur vire au rouge-rose.","Turn on the red cabbage indicator, then pour lemon or vinegar: the colour turns red-pink."],base:["Vide le bécher, active l'indicateur, puis verse de l'eau savonneuse ou de l'ammoniaque : la couleur devient verte.","Empty the beaker, turn on the indicator, then pour soapy water or ammonia: the colour turns green."],neutral:["Mets 1 dose de vinaigre, puis ajoute du bicarbonate dose par dose en surveillant le pH. Vers 4 doses, tu approches de 7.","Add 1 dose of vinegar, then add baking soda one dose at a time while watching the pH. Around 4 doses, you get close to 7."],buffer:["Vide le bécher, puis verse 1 dose de vinaigre et 1 dose de bicarbonate : le pH se stabilise près de 5.","Empty the beaker, then pour 1 dose of vinegar and 1 dose of baking soda: the pH settles near 5."]},
+ lavoisier:{closed:["Choisis Flacon fermé, puis appuie sur Verser le bicarbonate, et attends la fin des bulles.","Choose Sealed flask, then tap Pour the baking soda, and wait until the bubbles stop."],open:["Choisis Flacon ouvert, puis verse le bicarbonate et regarde la balance.","Choose Open flask, then pour the baking soda and watch the scale."],read:["En flacon ouvert, attends que les bulles s'arrêtent : la masse perdue s'affiche à côté de la balance.","In the open flask, wait for the bubbles to stop: the mass lost appears next to the scale."]},
+ equations:{r0:["Réaction 1 : il faut 4 hydrogènes et 2 oxygènes de chaque côté. Essaie 2 devant H2 et 2 devant H2O.","Reaction 1: you need 4 hydrogens and 2 oxygens on each side. Try 2 in front of H2 and 2 in front of H2O."],r1:["Réaction 2 : le méthane a 4 hydrogènes, il faut donc 2 molécules d'eau. Compte ensuite les oxygènes à droite pour trouver combien de O2.","Reaction 2: methane has 4 hydrogens, so you need 2 water molecules. Then count the oxygens on the right to find how many O2."],r2:["Réaction 3 : 2 azotes à gauche, donc 2 NH3 à droite. Cela fait 6 hydrogènes : il faut 3 H2.","Reaction 3: 2 nitrogens on the left, so 2 NH3 on the right. That makes 6 hydrogens: you need 3 H2."],r3:["Réaction 4 : Fe2O3 contient 3 oxygènes. Pour obtenir un nombre pair, mets 2 Fe2O3, puis ajuste le fer et le dioxygène.","Reaction 4: Fe2O3 contains 3 oxygens. To get an even number, use 2 Fe2O3, then adjust the iron and the oxygen."],r4:["Réaction 5 : d'abord le carbone, 3 CO2. Puis l'hydrogène, 4 H2O. Enfin l'oxygène : 10 à droite, donc 5 O2.","Reaction 5: first carbon, 3 CO2. Then hydrogen, 4 H2O. Finally oxygen: 10 on the right, so 5 O2."]}
+};
+const GD={awake:false,jump:0,wave:0,bl:2,blT:0,px:0,py:0,i:0,first:true,list:[],vis:true,sz:''};
+const GR=new THREE.WebGLRenderer({antialias:true,alpha:true,canvas:$('gdc')});GR.toneMapping=THREE.ACESFilmicToneMapping;GR.toneMappingExposure=.95;GR.setPixelRatio(Math.min(devicePixelRatio,2));
+const GS=new THREE.Scene(),GC=new THREE.PerspectiveCamera(30,1,.1,50);
+{const pm=new THREE.PMREMGenerator(GR);GS.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();GS.add(new THREE.HemisphereLight(0xffffff,0x334466,.6));const d=new THREE.DirectionalLight(0xffffff,1.3);d.position.set(2,3,4);GS.add(d);const r=new THREE.DirectionalLight(0x8fd8ff,.7);r.position.set(-3,1,-2);GS.add(r)}
+function buildProf(gen){
+ const g=new THREE.Group(),P={};
+ const coat=PM(0xf3f5fb,{roughness:.55,clearcoat:.25}),skin=PM(gen==='f'?0xf0c2a0:0xe9b894,{roughness:.6,clearcoat:.15}),dark=PM(0x283050,{roughness:.6,clearcoat:.2}),hairM=PM(gen==='f'?0x7a3f1d:0x3b3029,{roughness:.5,clearcoat:.4}),ink=new THREE.MeshStandardMaterial({color:0x14161f,roughness:.3}),white=PM(0xffffff,{roughness:.1});
+ const add=(geo,mat,par,pos,sc,rot)=>{const m=new THREE.Mesh(geo,mat);if(pos)m.position.set(...pos);if(sc)typeof sc==='number'?m.scale.setScalar(sc):m.scale.set(...sc);if(rot)m.rotation.set(...rot);par.add(m);return m};
+ for(const s of[-1,1]){add(new THREE.CapsuleGeometry(.09,.3,6,12),dark,g,[s*.13,-.6,0]);add(sphG,PM(0x1c1f2e),g,[s*.13,-.83,.05],[.11,.07,.17])}
+ add(new THREE.LatheGeometry([[0,-.5],[.37,-.5],[.35,-.15],[.31,.2],[.25,.4],[0,.45]].map(p=>new THREE.Vector2(p[0],p[1])),40),coat,g);
+ add(new THREE.ConeGeometry(.09,.3,4),PM(gen==='f'?0x7b5cff:0x2f7dff),g,[0,.22,.26],1,[Math.PI,0,0]);
+ for(const s of[-1,1])add(new THREE.BoxGeometry(.13,.32,.03),coat,g,[s*.11,.25,.27],1,[-.25,0,s*.35]);
+ add(new THREE.BoxGeometry(.14,.12,.02),PM(0xe6e9f2),g,[-.17,.02,.3]);
+ [[0xff4d5a,-.21],[0x3d8bff,-.17],[0x3ee08f,-.13]].forEach(([c,x])=>add(new THREE.CylinderGeometry(.012,.012,.12,8),PM(c),g,[x,.09,.31]));
+ add(new THREE.CircleGeometry(.05,24),new THREE.MeshBasicMaterial({color:0x19d3c5}),g,[.17,.18,.315]);
+ add(new THREE.CylinderGeometry(.08,.09,.1,16),skin,g,[0,.5,0]);
+ const head=new THREE.Group();head.position.y=.86;g.add(head);P.head=head;
+ add(sphG,skin,head,[0,0,0],[.34,.36,.33]);
+ for(const s of[-1,1])add(sphG,skin,head,[s*.33,-.01,0],[.06,.08,.05]);
+ add(sphG,skin,head,[0,-.03,.33],.045);
+ for(const s of[-1,1])add(sphG,new THREE.MeshStandardMaterial({color:0xff8fa0,transparent:true,opacity:.45}),head,[s*.19,-.09,.26],[.06,.04,.03]);
+ P.mouth=add(new THREE.TorusGeometry(.055,.014,8,20,Math.PI),PM(0x9b2b3a),head,[0,-.14,.3],1,[0,0,Math.PI]);
+ P.eyes=[];P.pupils=[];
+ for(const s of[-1,1]){const e=new THREE.Group();e.position.set(s*.12,.04,.285);head.add(e);add(sphG,white,e,[0,0,0],[.075,.088,.05]);const pu=new THREE.Group();e.add(pu);add(sphG,ink,pu,[0,0,.035],[.045,.05,.03]);add(sphG,new THREE.MeshBasicMaterial({color:0xffffff}),pu,[.015,.02,.062],.012);P.eyes.push(e);P.pupils.push(pu);
+  add(new THREE.TorusGeometry(.1,.011,8,32),PM(0x23263a,{metalness:.6,roughness:.25}),head,[s*.12,.04,.33]);
+  add(new THREE.BoxGeometry(.11,.02,.02),hairM,head,[s*.12,.17,.31],1,[0,0,s*-.15])}
+ add(new THREE.CylinderGeometry(.008,.008,.05,6),PM(0x23263a),head,[0,.05,.34],1,[0,0,Math.PI/2]);
+ const cap=new THREE.SphereGeometry(1,32,16,0,Math.PI*2,0,Math.PI*.52);
+ add(cap,hairM,head,[0,.03,-.01],[.36,.38,.355],[-.12,0,0]);
+ if(gen==='f'){add(sphG,hairM,head,[0,.3,-.22],.15);for(const s of[-1,1])add(new THREE.CapsuleGeometry(.07,.32,6,12),hairM,head,[s*.3,-.2,-.06]);add(sphG,hairM,head,[.1,.24,.22],[.2,.08,.1],[0,0,-.3])}
+ else{for(let k=0;k<5;k++)add(new THREE.ConeGeometry(.05,.14,8),hairM,head,[(k-2)*.07,.35,.12-Math.abs(k-2)*.02],1,[.5,0,(k-2)*.25])}
+ for(const s of[-1,1]){const sh=new THREE.Group();sh.position.set(s*.31,.32,0);g.add(sh);add(new THREE.CapsuleGeometry(.075,.32,6,12),coat,sh,[0,-.21,0]);add(sphG,skin,sh,[0,-.44,0],.075);sh.rotation.z=s*.22;P[s<0?'armL':'armR']=sh}
+ const fl=new THREE.Group();fl.position.set(0,-.55,.05);P.armL.add(fl);
+ add(new THREE.LatheGeometry([[0,0],[.09,0],[.1,.02],[.05,.12],[.035,.17],[.04,.19]].map(p=>new THREE.Vector2(p[0],p[1])),20),PM(0xdff0ff,{transparent:true,opacity:.35}),fl);
+ P.liq=add(new THREE.LatheGeometry([[0,.005],[.085,.005],[.06,.08],[0,.08]].map(p=>new THREE.Vector2(p[0],p[1])),20),new THREE.MeshStandardMaterial({color:0x3effc8,emissive:0x1fd8a0,emissiveIntensity:.9}),fl);
+ const ring=new THREE.Group();g.add(ring);add(new THREE.TorusGeometry(.72,.007,6,96),new THREE.MeshBasicMaterial({color:0x7fe8ff,transparent:true,opacity:.55}),ring,[0,0,0],1,[Math.PI/2,0,0]);
+ for(let k=0;k<3;k++)add(sphG,new THREE.MeshBasicMaterial({color:0xbff6ff}),ring,[Math.cos(k*2.09)*.72,0,Math.sin(k*2.09)*.72],.035);
+ ring.rotation.z=.35;ring.position.y=.15;P.ring=ring;
+ const pad=add(new THREE.CylinderGeometry(.42,.46,.05,40),PM(0x2a3566,{metalness:.7,roughness:.25}),g,[0,-.92,0]);
+ add(new THREE.TorusGeometry(.44,.012,8,64),new THREE.MeshBasicMaterial({color:0x7fa0ff}),g,[0,-.9,0],1,[Math.PI/2,0,0]);
+ return{g,P};
+}
+let PROF=null;const ZZ=[];
+function zTex(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#cfe3ff';x.font='bold 46px Fredoka,Nunito,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('z',32,34);const t=new THREE.CanvasTexture(c);return t}
+const ZT=zTex();
+function setProf(){if(PROF)GS.remove(PROF.g);PROF=buildProf(S.vg==='m'?'m':'f');GS.add(PROF.g)}
+const gName=()=>S.vg==='m'?'Prof. Max':'Prof. Lina';
+function guideSize(){const awake=GD.awake;const w=awake?170:76,h=awake?220:76;const k=w+'x'+h;if(GD.sz===k)return;GD.sz=k;GR.setSize(w,h,false);GC.aspect=w/h;GC.updateProjectionMatrix()}
+function guideTips(){const L=[];
+ if(!$('mis').hidden&&RUN){const st=RUN.step;
+  if(st===0)L.push({t:GT.s0});
+  else if(st===1){const g=RUN.goals.find(x=>!x.ok);if(g&&GH[RUN.id]&&GH[RUN.id][g.k])L.push({h:T(g.t),t:GH[RUN.id][g.k]});else L.push({t:GT.s1done});RUN.goals.filter(x=>!x.ok&&x!==g).forEach(x=>{if(GH[RUN.id]&&GH[RUN.id][x.k])L.push({h:T(x.t),t:GH[RUN.id][x.k]})})}
+  else if(st===2)L.push({t:GT.s2});else L.push({t:GT.s3});
+  L.push({t:GT.g1},{t:GT.g2},{t:GT.g3})}
+ else if(!$('pl').hidden){const due=S.rev.filter(r=>r.d<=Date.now()).length;if(due)L.push({t:GT.rev});L.push({t:GT.pl},{t:GT.g3})}
+ else L.push({t:GT.gal},{t:GT.gal2},{t:GT.g3});
+ return L}
+function guideShow(){const it=GD.list[GD.i%GD.list.length];if(!it)return;$('gdName').textContent=gName();$('gdH').textContent=it.h?'🎯 '+it.h:'';$('gdH').hidden=!it.h;$('gdTxt').textContent=T(it.t);$('gdBub').hidden=false;say(T(it.t))}
+function guideWake(){if(GD.awake){GD.i++;guideShow();return}GD.awake=true;$('guide').classList.add('on');guideSize();GD.jump=1;GD.wave=1.8;tone([523,659,784,1047],.09);vib([15,30,15]);
+ GD.list=guideTips();GD.i=0;if(GD.first){GD.first=false;GD.list.unshift({t:S.vg==='m'?GT.introM:GT.introF})}guideShow()}
+function guideSleep(){GD.awake=false;hush();$('guide').classList.remove('on');$('gdBub').hidden=true;guideSize()}
+$('gdBtn').onclick=guideWake;$('gdMore').onclick=()=>{tick();GD.list=guideTips();GD.i++;guideShow()};$('gdBye').onclick=()=>{tick();guideSleep()};
+addEventListener('pointermove',e=>{GD.px=e.clientX/innerWidth*2-1;GD.py=e.clientY/innerHeight*2-1},{passive:true});
+const isTalking=()=>{try{return(curAudio&&!curAudio.paused&&!curAudio.ended)||speechSynthesis.speaking}catch(e){return false}};
+function guideUpdate(dt,t){
+ const vis=$('onb').hidden&&$('nb').hidden&&$('md').hidden;if(vis!==GD.vis){GD.vis=vis;$('guide').style.display=vis?'':'none'}if(!vis||!PROF)return;
+ guideSize();const P=PROF.P,g=PROF.g,aw=GD.awake;
+ const camT=aw?[0,.05,3.6,0,0]:[0,.82,1.75,0,.82];GC.position.lerp(new V3(camT[0],camT[1],camT[2]),1-Math.exp(-dt*6));GC.lookAt(0,aw?-.02:.82,0);
+ if(GD.jump>0){GD.jump=Math.max(0,GD.jump-dt*1.1);const u=1-GD.jump;g.position.y=Math.sin(Math.PI*u)*.35;g.rotation.y=u*Math.PI*2}
+ else{g.position.y=Math.sin(t*2)*.035;g.rotation.y+=((aw?GD.px*.45:0)-g.rotation.y)*.08}
+ GD.blT+=dt;if(GD.blT>GD.bl){GD.blT=0;GD.bl=2+Math.random()*3}const blink=GD.blT<.12;
+ const eyeY=!aw?.1:(blink?.1:1);P.eyes.forEach(e=>e.scale.y+=(eyeY-e.scale.y)*.4);
+ P.pupils.forEach(p=>{p.position.x=GD.px*.012;p.position.y=-GD.py*.012});
+ P.head.rotation.z+=((aw?Math.sin(t*1.3)*.05:.28)-P.head.rotation.z)*.08;P.head.rotation.x+=((aw?GD.py*.12:.22)-P.head.rotation.x)*.08;
+ P.mouth.scale.y=aw&&isTalking()?.5+Math.abs(Math.sin(t*16))*1.3:(aw?1:.4);P.mouth.scale.x=aw?1:.6;
+ if(GD.wave>0){GD.wave-=dt;P.armR.rotation.z=-2.5+Math.sin(t*12)*.35}else P.armR.rotation.z+=((aw?.22+Math.sin(t*1.5)*.05:.12)-P.armR.rotation.z)*.1;
+ P.armL.rotation.z+=((aw?-.55:-.25)-P.armL.rotation.z)*.1;P.armL.rotation.x+=((aw?-.5:0)-P.armL.rotation.x)*.1;
+ P.ring.rotation.y+=dt*(aw?1.1:.3);P.liq.material.emissiveIntensity=.7+.3*Math.sin(t*3);
+ if(!aw&&Math.random()<dt*.9&&ZZ.length<3){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:ZT,transparent:true,depthWrite:false}));sp.position.set(.25,1.05,.2);sp.scale.setScalar(.12);GS.add(sp);ZZ.push({sp,t:0})}
+ for(let k=ZZ.length-1;k>=0;k--){const z=ZZ[k];z.t+=dt;z.sp.position.y+=dt*.22;z.sp.position.x+=dt*.12;z.sp.scale.setScalar(.12+z.t*.08);z.sp.material.opacity=1-z.t/1.8;if(z.t>1.8||aw){GS.remove(z.sp);ZZ.splice(k,1)}}
+ GR.render(GS,GC)}
+
+/* ---- prerequisites (« Ce qu'il faut savoir avant ») for chemistry ---- */
+Object.assign(MS.states,{pre:{k:["La matière, c'est tout ce qui a une masse et prend de la place : l'eau, l'air, ton crayon. Un thermomètre mesure s'il fait chaud ou froid, en degrés Celsius.","Matter is anything that has mass and takes up space: water, air, your pencil. A thermometer measures how hot or cold something is, in degrees Celsius."],t:["Tout est fait de particules minuscules, les atomes et les molécules, bien trop petites pour être vues. La température se mesure en degrés Celsius et la masse en grammes.","Everything is made of tiny particles, atoms and molecules, far too small to see. Temperature is measured in degrees Celsius and mass in grams."],l:["Rappels utiles : le modèle particulaire de la matière, l'énergie cinétique, c'est-à-dire l'énergie liée au mouvement, et les unités : kelvin (K = °C + 273,15) et joule (J).","Useful reminders: the particle model of matter, kinetic energy, the energy of motion, and the units kelvin (K = °C + 273.15) and joule (J)."]}});
+Object.assign(MS.atom,{pre:{k:["Toute la matière est faite de petits grains appelés atomes. Il en existe une centaine de sortes, les éléments, comme l'oxygène ou le fer. Les charges électriques peuvent être positives ou négatives, et le plus attire le moins.","All matter is made of tiny grains called atoms. There are about a hundred kinds, the elements, like oxygen or iron. Electric charges can be positive or negative, and plus attracts minus."],t:["Des charges de signes opposés s'attirent, des charges de même signe se repoussent. Le tableau périodique range les éléments selon leur nombre de protons. Un atome est environ 100 000 fois plus grand que son noyau.","Opposite charges attract, like charges repel. The periodic table orders the elements by their number of protons. An atom is about 100,000 times bigger than its nucleus."],l:["Rappels utiles : la charge élémentaire vaut 1,6 × 10⁻¹⁹ coulomb ; un noyau se repère par Z, le numéro atomique, et A, le nombre de masse ; noyau et électrons s'attirent par interaction électrique (loi de Coulomb).","Useful reminders: the elementary charge is 1.6 × 10⁻¹⁹ coulomb; a nucleus is described by Z, the atomic number, and A, the mass number; nucleus and electrons attract through the electric force (Coulomb's law)."]}});
+Object.assign(MS.molecules,{pre:{k:["Les atomes sont les briques de la matière. Dans le labo, chaque sorte d'atome a sa couleur : hydrogène blanc, carbone gris, azote bleu et oxygène rouge.","Atoms are the building blocks of matter. In the lab, each kind of atom has its colour: hydrogen white, carbon grey, nitrogen blue and oxygen red."],t:["Les électrons d'un atome sont rangés en couches ; ceux de la couche externe servent à faire des liaisons. Une formule chimique, comme H₂O, indique quels atomes et combien.","An atom's electrons sit in shells; those in the outer shell are used to make bonds. A chemical formula, like H₂O, tells you which atoms and how many."],l:["Rappels utiles : la configuration électronique, les électrons de valence, la règle de l'octet et l'électronégativité, c'est-à-dire la tendance d'un atome à attirer les électrons.","Useful reminders: electron configuration, valence electrons, the octet rule and electronegativity, an atom's tendency to attract electrons."]}});
+Object.assign(MS.ph,{pre:{k:["Certains liquides piquent la langue, comme le citron : on dit qu'ils sont acides. D'autres sont glissants comme le savon : ils sont basiques. Un indicateur est un liquide qui change de couleur pour nous aider à les reconnaître.","Some liquids sting your tongue, like lemon: we call them acidic. Others are slippery like soap: they are basic. An indicator is a liquid that changes colour to help us tell them apart."],t:["Une solution, c'est une substance dissoute dans l'eau. Les acides libèrent des ions H⁺ dans l'eau, les bases les captent. Sécurité d'abord : on ne goûte jamais et on ne mélange jamais des produits au hasard.","A solution is a substance dissolved in water. Acids release H⁺ ions into water, bases capture them. Safety first: never taste or randomly mix products."],l:["Rappels utiles : la concentration molaire en mol par litre, le logarithme décimal (log de 10 puissance n vaut n), les couples acide-base de Brønsted et la constante d'acidité Ka.","Useful reminders: molar concentration in mol per litre, the base-10 logarithm (log of 10 to the n equals n), Brønsted acid-base pairs and the acidity constant Ka."]}});
+Object.assign(MS.lavoisier,{pre:{k:["Une balance mesure la masse, en grammes. Quand on mélange certaines choses, il se passe une réaction : de nouvelles substances apparaissent, parfois un gaz qui fait des bulles.","A scale measures mass, in grams. When you mix certain things, a reaction happens: new substances appear, sometimes a gas that makes bubbles."],t:["Un gaz, c'est de la matière : il a une masse, même si on ne le voit pas. Une transformation chimique crée de nouvelles substances. Un système fermé ne laisse rien entrer ni sortir.","A gas is matter: it has mass, even if you can't see it. A chemical change creates new substances. A closed system lets nothing in or out."],l:["Rappels utiles : la masse molaire en grammes par mole, la quantité de matière n égale m divisé par M, l'écriture d'une équation de réaction et la loi des gaz parfaits.","Useful reminders: molar mass in grams per mole, amount of substance n equals m divided by M, writing a reaction equation and the ideal gas law."]}});
+Object.assign(MS.equations,{pre:{k:["",""],t:["Une formule indique les atomes d'une molécule : H₂O, c'est 2 hydrogènes et 1 oxygène. Dans une réaction, les réactifs, à gauche, se transforment en produits, à droite. Le nombre placé devant une formule, le coefficient, multiplie toute la molécule.","A formula shows a molecule's atoms: H₂O is 2 hydrogens and 1 oxygen. In a reaction, the reactants, on the left, turn into products, on the right. The number in front of a formula, the coefficient, multiplies the whole molecule."],l:["Rappels utiles : la conservation des éléments et de la masse, la mole comme unité de quantité de matière, et les masses molaires.","Useful reminders: conservation of elements and mass, the mole as the unit of amount of substance, and molar masses."]}});
+/* ================= PLANET 2 : FORCES & MOTION — missions ================= */
+const SRC_F=["OpenStax, University Physics Volume 1 — openstax.org","Fédération Wallonie-Bruxelles — Référentiel de Sciences (physique)","BIPM — gravité normale g = 9,806 65 m/s²"];
+const E2=["",""];const EK={k:E2};
+Object.assign(MS,{
+push:{lvl:1,ages:'ktl',th:1,lab:'push',title:["Pousser et tirer","Push and pull"],
+ pre:{k:["Une force, c'est une poussée ou une traction. On ne la voit pas, mais on voit ce qu'elle fait : elle peut mettre un objet en mouvement, l'arrêter ou le déformer.","A force is a push or a pull. You can't see it, but you can see what it does: it can start an object moving, stop it or change its shape."],t:["Une force a une direction, un sens et une intensité, mesurée en newtons (N). On la dessine par une flèche : plus la flèche est longue, plus la force est grande.","A force has a direction and a strength, measured in newtons (N). We draw it as an arrow: the longer the arrow, the bigger the force."],l:["Rappels utiles : une force est un vecteur ; on additionne les forces qui agissent sur un objet pour obtenir la force résultante.","Useful reminders: a force is a vector; we add up the forces acting on an object to get the resultant force."]},
+ intro:{k:["Deux amis poussent une grosse caisse, chacun de son côté. Qui va gagner ? Règle leurs forces et regarde la caisse bouger… ou pas !","Two friends push a big crate from opposite sides. Who will win? Set their forces and watch the crate move… or not!"],t:["Plusieurs forces agissent souvent en même temps sur un objet. Ce qui compte, c'est leur somme, la force résultante. Teste différentes combinaisons de poussées.","Several forces often act on an object at once. What matters is their sum, the resultant force. Try different combinations of pushes."],l:["Ici, deux forces opposées et le frottement du sol agissent sur une caisse de 10 kg. Observe quand la caisse démarre et quand elle reste immobile.","Here, two opposite forces and the floor's friction act on a 10 kg crate. Notice when the crate starts moving and when it stays still."]},
+ pred:{q:["Si les deux côtés poussent exactement aussi fort, que fait la caisse ?","If both sides push exactly as hard, what does the crate do?"],o:[["Elle part à droite","It moves right"],["Elle ne bouge pas","It doesn't move"],["Elle s'envole","It flies away"]],c:1},
+ exp:{k:["Quand un côté pousse plus fort, la caisse part de ce côté-là. Quand les deux poussent aussi fort, les forces s'annulent : la caisse ne bouge pas. Et si on pousse très peu, le frottement du sol l'empêche de démarrer.","When one side pushes harder, the crate moves that way. When both push equally, the forces cancel out: the crate doesn't move. And if you push only a little, the floor's friction stops it from starting."],t:["Des forces égales et opposées s'équilibrent : la force résultante est nulle. Si la résultante dépasse le frottement, la caisse se met en mouvement dans le sens de la plus grande force.","Equal and opposite forces balance: the resultant force is zero. If the resultant is bigger than friction, the crate starts moving in the direction of the larger force."],l:["La résultante vaut F droite − F gauche. Le frottement statique maximal vaut environ μ·m·g ≈ 0,2 × 10 × 9,81 ≈ 20 N : en dessous, rien ne bouge. En mouvement, le frottement cinétique (≈ 15 N ici) freine la caisse.","The resultant is F right − F left. Maximum static friction is about μ·m·g ≈ 0.2 × 10 × 9.81 ≈ 20 N: below that, nothing moves. Once moving, kinetic friction (≈ 15 N here) slows the crate."]},
+ key:["Ce qui fait bouger un objet, c'est la somme des forces.","What makes an object move is the sum of the forces."],
+ goals:[{k:'right',a:'ktl',t:["Fais avancer la caisse vers la droite","Move the crate to the right"]},{k:'left',a:'ktl',t:["Fais reculer la caisse vers la gauche","Move the crate to the left"]},{k:'bal',a:'ktl',t:["Les deux côtés poussent fort (au moins 30 N) mais la caisse reste immobile","Both sides push hard (at least 30 N) but the crate stays still"]}],
+ quiz:[{a:'ktl',q:["Une force peut…","A force can…"],o:[["mettre un objet en mouvement","set an object in motion"],["changer la couleur d'un objet","change an object's colour"],["rendre un objet invisible","make an object invisible"]],c:0,w:["Une force peut mettre en mouvement, arrêter ou déformer.","A force can start, stop or deform an object."]},
+  {a:'ktl',q:["Deux forces égales et opposées…","Two equal and opposite forces…"],o:[["s'additionnent","add up"],["s'annulent","cancel out"],["doublent la vitesse","double the speed"]],c:1,w:["Leur somme est nulle : la caisse reste immobile.","Their sum is zero: the crate stays still."]},
+  {a:'k',q:["Si la gauche pousse plus fort que la droite, la caisse va…","If the left pushes harder than the right, the crate goes…"],o:[["vers la droite","to the right"],["vers la gauche","to the left"],["nulle part","nowhere"]],c:0,w:["La personne à gauche pousse vers la droite : la caisse part à droite.","The person on the left pushes rightwards: the crate moves right."]},
+  {a:'tl',q:["En quelle unité mesure-t-on une force ?","What unit is force measured in?"],o:[["Le kilogramme","Kilogram"],["Le newton","Newton"],["Le mètre","Metre"]],c:1,w:["L'unité de force est le newton (N).","The unit of force is the newton (N)."]},
+  {a:'l',q:["30 N vers la droite et 12 N vers la gauche : résultante ?","30 N right and 12 N left: resultant?"],o:[["42 N vers la droite","42 N right"],["18 N vers la droite","18 N right"],["18 N vers la gauche","18 N left"]],c:1,w:["30 − 12 = 18 N, dans le sens de la plus grande force.","30 − 12 = 18 N, in the direction of the larger force."]}],
+ src:SRC_F},
+fall:{lvl:1,ages:'ktl',th:1,lab:'fall',title:["Tout tombe pareil ? L'expérience de Galilée","Does everything fall the same? Galileo's test"],
+ pre:{k:["Quand on lâche un objet, il tombe vers le sol : c'est la Terre qui l'attire, grâce à la gravité. L'air autour de nous peut freiner certains objets légers et larges, comme une plume.","When you let go of an object, it falls to the ground: the Earth pulls it, thanks to gravity. The air around us can slow down light, wide objects, like a feather."],t:["La pesanteur attire tous les objets vers le centre de la Terre. L'air exerce une force de frottement qui s'oppose au mouvement, d'autant plus forte que l'objet est large et rapide.","Gravity pulls every object towards the Earth's centre. Air exerts a drag force against the motion, stronger when the object is wide and fast."],l:["Rappels utiles : le poids vaut P = m·g avec g ≈ 9,81 N/kg sur Terre et 1,62 N/kg sur la Lune ; sans frottement, la chute est un mouvement uniformément accéléré : h = ½·g·t².","Useful reminders: weight is W = m·g with g ≈ 9.81 N/kg on Earth and 1.62 N/kg on the Moon; without drag, falling is uniformly accelerated motion: h = ½·g·t²."]},
+ intro:{k:["Une bille en acier, une boule de papier et une plume tombent du haut d'une tour de 10 mètres. Laquelle arrive en premier ? Et si on enlevait l'air ?","A steel ball, a paper ball and a feather drop from a 10-metre tower. Which lands first? And what if we took the air away?"],t:["Galilée a montré qu'en l'absence d'air, tous les objets tombent de la même façon, quelle que soit leur masse. Compare la chute avec de l'air, dans le vide et sur la Lune.","Galileo showed that without air, all objects fall the same way, whatever their mass. Compare falling with air, in a vacuum and on the Moon."],l:["Avec de l'air, la force de traînée limite la vitesse de chaque objet à une vitesse limite. Dans le vide, l'accélération vaut g pour tous. Mesure les temps de chute.","With air, the drag force caps each object's speed at a terminal velocity. In a vacuum, the acceleration is g for everything. Measure the fall times."]},
+ pred:{q:["Sans air, qui touche le sol en premier : la bille ou la plume ?","Without air, which lands first: the ball or the feather?"],o:[["La bille","The ball"],["La plume","The feather"],["Elles arrivent ensemble","They land together"]],c:2},
+ exp:{k:["Avec de l'air, la plume flotte et arrive bien après la bille. Sans air, surprise : elles arrivent en même temps ! C'est l'air qui freinait la plume. Sur la Lune, tout tombe plus lentement, mais toujours ensemble.","With air, the feather floats down and lands long after the ball. Without air, surprise: they land at the same time! The air was slowing the feather. On the Moon, everything falls more slowly, but still together."],t:["La pesanteur donne la même accélération à tous les objets. Ce qui les différencie, c'est la résistance de l'air. En 1971, l'astronaute David Scott a lâché un marteau et une plume sur la Lune : ils sont arrivés ensemble.","Gravity gives every object the same acceleration. What makes them differ is air resistance. In 1971, astronaut David Scott dropped a hammer and a feather on the Moon: they landed together."],l:["Dans le vide : t = √(2h/g). Pour h = 10 m : t ≈ 1,43 s sur Terre et ≈ 3,51 s sur la Lune. Avec de l'air, la traînée (≈ k·v²) équilibre le poids à la vitesse limite ; la plume l'atteint presque tout de suite.","In a vacuum: t = √(2h/g). For h = 10 m: t ≈ 1.43 s on Earth and ≈ 3.51 s on the Moon. With air, drag (≈ k·v²) balances weight at terminal velocity; the feather reaches it almost at once."]},
+ key:["Sans air, tous les objets tombent ensemble.","Without air, all objects fall together."],
+ goals:[{k:'air',a:'ktl',t:["Lâche les objets avec de l'air","Drop the objects with air"]},{k:'vac',a:'ktl',t:["Recommence dans le vide","Try again in a vacuum"]},{k:'moon',a:'ktl',t:["Fais l'expérience sur la Lune","Do the experiment on the Moon"]}],
+ quiz:[{a:'ktl',q:["Dans le vide, une plume et une bille lâchées ensemble…","In a vacuum, a feather and a ball dropped together…"],o:[["arrivent ensemble","land together"],["la bille arrive avant","the ball lands first"],["la plume ne tombe pas","the feather doesn't fall"]],c:0,w:["Sans air, l'accélération est la même pour tous.","Without air, the acceleration is the same for all."]},
+  {a:'ktl',q:["Qu'est-ce qui freine la plume sur Terre ?","What slows the feather on Earth?"],o:[["L'air","The air"],["La Lune","The Moon"],["Sa couleur","Its colour"]],c:0,w:["La résistance de l'air est forte pour un objet léger et large.","Air resistance is strong for a light, wide object."]},
+  {a:'k',q:["Qui a étudié la chute des objets il y a 400 ans ?","Who studied falling objects 400 years ago?"],o:["Galilée / Galileo","Picasso","Mozart"],c:0,w:["Galilée a étudié la chute des corps au XVIIe siècle.","Galileo studied falling bodies in the 17th century."]},
+  {a:'tl',q:["Sur la Lune, un objet tombe…","On the Moon, an object falls…"],o:[["plus vite que sur Terre","faster than on Earth"],["plus lentement que sur Terre","more slowly than on Earth"],["il ne tombe pas","it doesn't fall"]],c:1,w:["g y vaut 1,62 N/kg, environ 6 fois moins que sur Terre.","g there is 1.62 N/kg, about 6 times less than on Earth."]},
+  {a:'l',q:["Temps de chute de 10 m dans le vide sur Terre ?","Fall time for 10 m in a vacuum on Earth?"],o:[["≈ 1,0 s","≈ 1.0 s"],["≈ 1,43 s","≈ 1.43 s"],["≈ 2,0 s","≈ 2.0 s"]],c:1,w:["t = √(2 × 10 / 9,81) ≈ 1,43 s.","t = √(2 × 10 / 9.81) ≈ 1.43 s."]}],
+ src:["Galilée, Discours concernant deux sciences nouvelles, 1638","NASA — Apollo 15 Hammer-Feather Drop, 1971","OpenStax, University Physics Volume 1, chap. 3"]},
+friction:{lvl:1,ages:'ktl',th:1,lab:'friction',title:["Les frottements","Friction"],
+ pre:{k:["Quand deux surfaces glissent l'une contre l'autre, elles se frottent. Ça freine ! Sur la glace on glisse loin, sur un tapis on s'arrête vite.","When two surfaces slide against each other, they rub. That slows things down! On ice you slide far, on a carpet you stop quickly."],t:["Le frottement est une force qui s'oppose au glissement. Il dépend des matériaux en contact : lisses ou rugueux. Il transforme l'énergie du mouvement en chaleur.","Friction is a force that opposes sliding. It depends on the materials in contact: smooth or rough. It turns motion energy into heat."],l:["Rappels utiles : le frottement de glissement vaut f = μ·N, où μ est le coefficient de frottement et N la réaction normale (ici N = m·g).","Useful reminders: sliding friction is f = μ·N, where μ is the friction coefficient and N the normal force (here N = m·g)."]},
+ intro:{k:["On lance le même palet, à la même vitesse, sur de la glace, du bois et un tapis. Où ira-t-il le plus loin ?","We launch the same puck, at the same speed, on ice, wood and carpet. Where will it go furthest?"],t:["Lance le palet à 3 m/s sur trois surfaces différentes et compare les distances parcourues avant l'arrêt.","Launch the puck at 3 m/s on three different surfaces and compare how far it slides before stopping."],l:["La décélération due au frottement vaut a = μ·g. Compare les distances d'arrêt aux prédictions d = v²/(2μg).","The deceleration due to friction is a = μ·g. Compare the stopping distances with the prediction d = v²/(2μg)."]},
+ pred:{q:["Sur quelle surface le palet ira-t-il le plus loin ?","On which surface will the puck go furthest?"],o:[["La glace","Ice"],["Le bois","Wood"],["Le tapis","Carpet"]],c:0},
+ exp:{k:["Sur la glace, très lisse, le palet glisse très loin. Sur le bois, il s'arrête plus vite. Sur le tapis, rugueux, il s'arrête presque tout de suite. Plus une surface est rugueuse, plus elle freine.","On smooth ice, the puck slides very far. On wood, it stops sooner. On rough carpet, it stops almost at once. The rougher the surface, the more it brakes."],t:["Le frottement dépend du couple de matériaux. Avec le même départ, la glace (frottement très faible) laisse glisser le palet environ 30 fois plus loin que le tapis. Les freins, les semelles et les pneus utilisent le frottement.","Friction depends on the pair of materials. From the same start, ice (very low friction) lets the puck slide about 30 times further than carpet. Brakes, shoe soles and tyres all use friction."],l:["Avec v = 3 m/s : glace (μ ≈ 0,02) d ≈ 22,9 m ; bois (μ ≈ 0,3) d ≈ 1,53 m ; tapis (μ ≈ 0,6) d ≈ 0,76 m. La distance est inversement proportionnelle à μ et proportionnelle à v².","With v = 3 m/s: ice (μ ≈ 0.02) d ≈ 22.9 m; wood (μ ≈ 0.3) d ≈ 1.53 m; carpet (μ ≈ 0.6) d ≈ 0.76 m. Distance is inversely proportional to μ and proportional to v²."]},
+ key:["Le frottement s'oppose au glissement et freine.","Friction opposes sliding and slows things down."],
+ goals:[{k:'ice',a:'ktl',t:["Lance le palet sur la glace","Launch the puck on ice"]},{k:'wood',a:'ktl',t:["Lance le palet sur le bois","Launch the puck on wood"]},{k:'carpet',a:'ktl',t:["Lance le palet sur le tapis","Launch the puck on carpet"]}],
+ quiz:[{a:'ktl',q:["Où un objet glisse-t-il le plus loin ?","Where does an object slide furthest?"],o:[["Sur la glace","On ice"],["Sur un tapis","On carpet"],["Dans le sable","In sand"]],c:0,w:["La glace est très lisse : peu de frottement.","Ice is very smooth: little friction."]},
+  {a:'ktl',q:["Le frottement…","Friction…"],o:[["accélère toujours","always speeds things up"],["freine le glissement","slows sliding down"],["n'existe que dans l'eau","only exists in water"]],c:1,w:["Il s'oppose au mouvement de glissement.","It opposes sliding motion."]},
+  {a:'k',q:["Pourquoi met-on du sable sur une route verglacée ?","Why do we put sand on an icy road?"],o:[["Pour plus de frottement","For more friction"],["Pour la décoration","For decoration"],["Pour faire fondre la neige","To melt the snow"]],c:0,w:["Le sable rend la surface rugueuse : les pneus accrochent mieux.","Sand makes the surface rough: tyres grip better."]},
+  {a:'tl',q:["En frottant, l'énergie du mouvement devient…","When rubbing, motion energy becomes…"],o:[["de la lumière","light"],["de la chaleur","heat"],["de la masse","mass"]],c:1,w:["Frotte tes mains : elles se réchauffent !","Rub your hands: they warm up!"]},
+  {a:'l',q:["Si on double la vitesse de départ, la distance d'arrêt est…","If the starting speed doubles, the stopping distance is…"],o:[["doublée","doubled"],["quadruplée","quadrupled"],["inchangée","unchanged"]],c:1,w:["d = v²/(2μg) : v × 2 donne d × 4.","d = v²/(2μg): v × 2 gives d × 4."]}],
+ src:SRC_F},
+lever:{lvl:1,ages:'ktl',th:1,lab:'lever',title:["Leviers et balançoires","Levers and seesaws"],
+ pre:{k:["Une balançoire à bascule tourne autour d'un point d'appui au milieu. Plus on est lourd, plus on fait pencher son côté. Mais on peut aussi changer de place !","A seesaw turns around a pivot in the middle. The heavier you are, the more your side goes down. But you can also change where you sit!"],t:["Un levier est une barre qui tourne autour d'un point fixe, le pivot. L'effet d'une force sur la rotation dépend de sa grandeur et de sa distance au pivot.","A lever is a bar that turns around a fixed point, the pivot. A force's turning effect depends on its size and its distance from the pivot."],l:["Rappels utiles : le moment d'une force vaut M = F·d (en N·m), où d est la distance au pivot ; un levier est en équilibre quand les moments s'équilibrent.","Useful reminders: the moment of a force is M = F·d (in N·m), where d is the distance to the pivot; a lever is balanced when the moments balance."]},
+ intro:{k:["Place des poids de chaque côté de la balançoire. Arriveras-tu à la mettre à l'horizontale, même avec des poids différents ?","Put weights on each side of the seesaw. Can you make it level, even with different weights?"],t:["Choisis les masses et leurs distances au pivot. Cherche la règle qui permet d'équilibrer la balançoire.","Choose the masses and their distances from the pivot. Find the rule that balances the seesaw."],l:["Équilibre la balance en comparant les moments m·g·d de chaque côté. Vérifie la loi des leviers d'Archimède.","Balance the beam by comparing the moments m·g·d on each side. Check Archimedes' law of the lever."]},
+ pred:{q:["2 kg à 1 m du pivot équilibrent 1 kg placé à…","2 kg at 1 m from the pivot balance 1 kg placed at…"],o:[["0,5 m","0.5 m"],["1 m","1 m"],["2 m","2 m"]],c:2},
+ exp:{k:["Un poids lourd près du milieu peut équilibrer un poids léger placé loin. C'est pour ça qu'un adulte s'assied plus près du centre de la balançoire quand il joue avec un enfant.","A heavy weight near the middle can balance a light weight far away. That's why an adult sits closer to the centre of a seesaw when playing with a child."],t:["La balançoire est équilibrée quand masse × distance est égale des deux côtés. Un levier permet donc de soulever une charge lourde avec une petite force, à condition de pousser loin du pivot : pied-de-biche, brouette, ciseaux.","The seesaw balances when mass × distance is equal on both sides. So a lever lets you lift a heavy load with a small force, as long as you push far from the pivot: crowbar, wheelbarrow, scissors."],l:["Équilibre : m₁·g·d₁ = m₂·g·d₂. Avec 3 kg à 1 m (≈ 29,4 N·m), il faut 1 kg à 3 m, ou 1,5 kg à 2 m. Archimède : « Donnez-moi un point d'appui et je soulèverai le monde. »","Balance: m₁·g·d₁ = m₂·g·d₂. With 3 kg at 1 m (≈ 29.4 N·m), you need 1 kg at 3 m, or 1.5 kg at 2 m. Archimedes: 'Give me a place to stand and I will move the Earth.'"]},
+ key:["Plus on est loin du pivot, plus on a d'effet.","The further from the pivot, the bigger the effect."],
+ goals:[{k:'bal1',a:'ktl',t:["Équilibre la balançoire avec la même masse de chaque côté","Balance the seesaw with the same mass on each side"]},{k:'bal2',a:'ktl',t:["Équilibre-la avec des masses différentes","Balance it with different masses"]},{k:'bal3',a:'tl',t:["Équilibre 3 kg avec seulement 1 kg","Balance 3 kg with only 1 kg"]}],
+ quiz:[{a:'ktl',q:["Pour équilibrer un poids lourd, le poids léger doit être…","To balance a heavy weight, the light weight must be…"],o:[["plus loin du pivot","further from the pivot"],["plus près du pivot","closer to the pivot"],["sur le pivot","on the pivot"]],c:0,w:["Plus loin, il a plus d'effet de rotation.","Further away, it has a bigger turning effect."]},
+  {a:'ktl',q:["Lequel de ces outils est un levier ?","Which of these tools is a lever?"],o:[["Une paire de ciseaux","Scissors"],["Un verre","A glass"],["Un livre","A book"]],c:0,w:["Les ciseaux tournent autour d'un axe : ce sont deux leviers.","Scissors turn around an axle: they are two levers."]},
+  {a:'k',q:["Sur une balançoire, l'adulte s'assied plutôt…","On a seesaw, the adult usually sits…"],o:[["près du milieu","near the middle"],["tout au bout","right at the end"],["par terre","on the ground"]],c:0,w:["Plus lourd, il doit être plus près du pivot.","Heavier, they must be closer to the pivot."]},
+  {a:'tl',q:["4 kg à 0,5 m équilibrent combien à 2 m ?","4 kg at 0.5 m balance how much at 2 m?"],o:["1 kg","2 kg","4 kg"],c:0,w:["4 × 0,5 = 2 et 1 × 2 = 2.","4 × 0.5 = 2 and 1 × 2 = 2."]},
+  {a:'l',q:["Le moment d'une force de 20 N à 1,5 m du pivot vaut…","The moment of a 20 N force 1.5 m from the pivot is…"],o:[["13,3 N·m","13.3 N·m"],["30 N·m","30 N·m"],["21,5 N·m","21.5 N·m"]],c:1,w:["M = F·d = 20 × 1,5 = 30 N·m.","M = F·d = 20 × 1.5 = 30 N·m."]}],
+ src:["Archimède, Sur l'équilibre des plans","OpenStax, University Physics Volume 1, chap. 12","Fédération Wallonie-Bruxelles — Référentiel de Sciences"]},
+float:{lvl:1,ages:'ktl',th:1,lab:'float',title:["Flotter ou couler : Archimède","Float or sink: Archimedes"],
+ pre:{k:["Certains objets flottent, d'autres coulent. Ce n'est pas seulement une question de poids : un énorme bateau flotte, alors qu'un petit caillou coule !","Some objects float, others sink. It's not just about weight: a huge ship floats, while a small pebble sinks!"],t:["La masse volumique indique combien de masse il y a dans un volume donné, en g/cm³. L'eau douce en a 1 g/cm³. Un liquide pousse vers le haut tout objet qu'on y plonge.","Density tells how much mass is packed into a given volume, in g/cm³. Fresh water has 1 g/cm³. A liquid pushes up on any object put into it."],l:["Rappels utiles : masse volumique ρ = m/V ; poussée d'Archimède Π = ρ(liquide)·V(immergé)·g ; condition de flottaison : ρ(objet) < ρ(liquide).","Useful reminders: density ρ = m/V; buoyant force B = ρ(liquid)·V(submerged)·g; floating condition: ρ(object) < ρ(liquid)."]},
+ intro:{k:["Bouchon, bois, glaçon, œuf, plastique, acier : lequel flotte ? Plonge-les dans l'eau douce, l'eau de mer, l'eau très salée de la mer Morte ou l'huile !","Cork, wood, ice, egg, plastic, steel: which float? Drop them into fresh water, seawater, the very salty Dead Sea or oil!"],t:["Plonge différents objets dans différents liquides. Compare leur masse volumique à celle du liquide pour prédire s'ils flottent.","Drop different objects into different liquids. Compare their density with the liquid's to predict whether they float."],l:["Observe la fraction immergée à l'équilibre : elle vaut ρ(objet)/ρ(liquide). Vérifie-le avec le glaçon et l'œuf.","Watch the submerged fraction at equilibrium: it equals ρ(object)/ρ(liquid). Check it with the ice cube and the egg."]},
+ pred:{q:["Un œuf frais dans l'eau douce…","A fresh egg in fresh water…"],o:[["flotte","floats"],["coule","sinks"],["se dissout","dissolves"]],c:1},
+ exp:{k:["Un objet flotte s'il est « plus léger que l'eau » pour sa taille. Le bouchon et le bois flottent, l'acier coule. L'œuf coule dans l'eau douce, mais flotte dans l'eau très salée de la mer Morte !","An object floats if it is 'lighter than water' for its size. Cork and wood float, steel sinks. The egg sinks in fresh water, but floats in the very salty Dead Sea!"],t:["Tout liquide exerce une poussée vers le haut égale au poids du liquide déplacé. Si l'objet est moins dense que le liquide, cette poussée l'emporte : il flotte. L'eau salée, plus dense, porte davantage : on flotte mieux dans la mer.","A liquid pushes up with a force equal to the weight of liquid displaced. If the object is less dense than the liquid, this push wins: it floats. Salty water, denser, holds you up more: you float better in the sea."],l:["À l'équilibre, poids = poussée : ρo·V·g = ρl·Vi·g, donc Vi/V = ρo/ρl. Glaçon dans l'eau douce : 0,917/1,000 ≈ 92 % immergé, d'où la « partie cachée de l'iceberg ». Un bateau en acier flotte car sa coque creuse déplace beaucoup d'eau.","At equilibrium, weight = buoyancy: ρo·V·g = ρl·Vs·g, so Vs/V = ρo/ρl. Ice in fresh water: 0.917/1.000 ≈ 92% submerged, hence the 'tip of the iceberg'. A steel ship floats because its hollow hull displaces a lot of water."]},
+ key:["Moins dense que le liquide : ça flotte.","Less dense than the liquid: it floats."],
+ goals:[{k:'float',a:'ktl',t:["Fais flotter un objet","Make an object float"]},{k:'sink',a:'ktl',t:["Fais couler un objet","Make an object sink"]},{k:'egg',a:'ktl',t:["Fais flotter l'œuf","Make the egg float"]},{k:'ice',a:'tl',t:["Mesure la partie immergée d'un glaçon dans l'eau douce","Measure how much of an ice cube is underwater in fresh water"]}],
+ quiz:[{a:'ktl',q:["Qu'est-ce qui coule dans l'eau ?","What sinks in water?"],o:[["Un bouchon","A cork"],["Une bille d'acier","A steel ball"],["Un morceau de bois","A piece of wood"]],c:1,w:["L'acier est presque 8 fois plus dense que l'eau.","Steel is almost 8 times denser than water."]},
+  {a:'ktl',q:["Dans quelle eau flotte-t-on le mieux ?","In which water do you float best?"],o:[["L'eau douce","Fresh water"],["L'eau très salée","Very salty water"],["Ça ne change rien","It makes no difference"]],c:1,w:["L'eau salée est plus dense : elle pousse plus fort.","Salty water is denser: it pushes harder."]},
+  {a:'k',q:["Pourquoi un énorme bateau en acier flotte-t-il ?","Why does a huge steel ship float?"],o:[["Il est creux et plein d'air","It's hollow and full of air"],["L'acier flotte toujours","Steel always floats"],["Il est accroché au ciel","It hangs from the sky"]],c:0,w:["Sa coque creuse déplace beaucoup d'eau.","Its hollow hull displaces a lot of water."]},
+  {a:'tl',q:["La poussée d'Archimède est égale…","The buoyant force equals…"],o:[["au poids du liquide déplacé","the weight of the displaced liquid"],["au poids de l'objet, toujours","the object's weight, always"],["à la profondeur","the depth"]],c:0,w:["C'est le principe d'Archimède.","That's Archimedes' principle."]},
+  {a:'l',q:["Quelle fraction d'un glaçon (ρ = 0,917) est immergée dans l'eau douce ?","What fraction of an ice cube (ρ = 0.917) is underwater in fresh water?"],o:[["≈ 50 %","≈ 50%"],["≈ 92 %","≈ 92%"],["100 %","100%"]],c:1,w:["Vi/V = 0,917/1,000 ≈ 92 %.","Vs/V = 0.917/1.000 ≈ 92%."]}],
+ src:["Archimède, Des corps flottants","CRC Handbook of Chemistry and Physics — masses volumiques","OpenStax, University Physics Volume 1, chap. 14"]},
+pressure:{lvl:2,ages:'tl',th:1,lab:'pressure',title:["La pression sous l'eau","Pressure under water"],
+ pre:{...EK,t:["La pression, c'est une force répartie sur une surface. Elle se mesure en bars ou en pascals. Au niveau de la mer, l'air appuie sur nous avec environ 1 bar.","Pressure is a force spread over an area. It is measured in bars or pascals. At sea level, the air presses on us with about 1 bar."],l:["Rappels utiles : p = F/S en pascals (1 bar = 100 000 Pa) ; pression hydrostatique p = p₀ + ρ·g·h ; loi de Boyle-Mariotte : p·V = constante à température constante.","Useful reminders: p = F/A in pascals (1 bar = 100,000 Pa); hydrostatic pressure p = p₀ + ρ·g·h; Boyle's law: p·V = constant at constant temperature."]},
+ intro:{...EK,t:["Une plongeuse descend dans la mer avec un ballon gonflé à la surface. Que deviennent la pression et la taille du ballon quand elle s'enfonce ?","A diver goes down into the sea holding a balloon filled at the surface. What happens to the pressure and the balloon's size as she goes deeper?"],l:["Descends jusqu'à 60 m et relève la pression et le volume du ballon. Compare avec p = p₀ + ρgh et pV = constante.","Go down to 60 m and note the pressure and balloon volume. Compare with p = p₀ + ρgh and pV = constant."]},
+ pred:{q:["À 10 m de profondeur, la pression est environ…","At 10 m depth, the pressure is about…"],o:[["la même qu'en surface","the same as at the surface"],["deux fois plus grande","twice as big"],["dix fois plus grande","ten times bigger"]],c:1},
+ exp:{...EK,t:["Chaque 10 m d'eau ajoute environ 1 bar de pression. À 10 m, on est déjà à 2 bars : le ballon est écrasé à la moitié de son volume. En remontant, il regonfle. C'est pourquoi les plongeurs remontent lentement et expirent : l'air de leurs poumons se dilate.","Every 10 m of water adds about 1 bar of pressure. At 10 m, it's already 2 bars: the balloon is squeezed to half its volume. Coming back up, it expands again. That's why divers ascend slowly and breathe out: the air in their lungs expands."],l:["Eau de mer (ρ ≈ 1 025 kg/m³) : ρ·g ≈ 10 055 Pa/m, soit ≈ 0,1 bar par mètre. p(10 m) ≈ 2,02 bar ; p(30 m) ≈ 4,03 bar. Boyle-Mariotte : V = V₀·p₀/p, donc à 30 m le ballon ne garde qu'un quart de son volume.","Seawater (ρ ≈ 1025 kg/m³): ρ·g ≈ 10,055 Pa/m, about 0.1 bar per metre. p(10 m) ≈ 2.02 bar; p(30 m) ≈ 4.03 bar. Boyle: V = V₀·p₀/p, so at 30 m the balloon keeps only a quarter of its volume."]},
+ key:["Plus on descend, plus la pression augmente.","The deeper you go, the higher the pressure."],
+ goals:[{k:'d10',a:'tl',t:["Descends à 10 m : la pression a doublé","Go down to 10 m: the pressure has doubled"]},{k:'p4',a:'tl',t:["Atteins une pression de 4 bars","Reach a pressure of 4 bars"]},{k:'up',a:'tl',t:["Remonte à la surface et regarde le ballon regonfler","Come back up and watch the balloon re-inflate"]}],
+ quiz:[{a:'tl',q:["Combien de bars ajoute environ chaque 10 m d'eau ?","About how many bars does every 10 m of water add?"],o:["0,1 / 0.1","1","10"],c:1,w:["≈ 1 bar par 10 m d'eau.","≈ 1 bar per 10 m of water."]},
+  {a:'tl',q:["En descendant, le ballon…","Going down, the balloon…"],o:[["gonfle","inflates"],["rétrécit","shrinks"],["éclate toujours","always pops"]],c:1,w:["La pression de l'eau comprime l'air.","Water pressure squeezes the air."]},
+  {a:'tl',q:["Pourquoi un plongeur remonte-t-il lentement en expirant ?","Why does a diver ascend slowly while breathing out?"],o:[["L'air des poumons se dilate","The air in the lungs expands"],["Pour économiser l'oxygène","To save oxygen"],["Pour aller plus vite","To go faster"]],c:0,w:["La pression baisse : l'air prend plus de place.","Pressure drops: the air takes up more room."]},
+  {a:'l',q:["À 30 m (≈ 4 bar), un ballon de 4 L en surface occupe…","At 30 m (≈ 4 bar), a balloon of 4 L at the surface takes up…"],o:["1 L","2 L","4 L"],c:0,w:["V = 4 × 1/4 = 1 L.","V = 4 × 1/4 = 1 L."]}],
+ src:["OpenStax, University Physics Volume 1, chap. 14","DAN Europe — physique de la plongée","Fédération Wallonie-Bruxelles — Référentiel de Sciences"]},
+kin:{lvl:2,ages:'tl',th:1,lab:'kin',title:["Vitesse et accélération","Speed and acceleration"],
+ pre:{...EK,t:["La vitesse indique la distance parcourue par seconde, en mètres par seconde ou en km/h. Pour passer des m/s aux km/h, on multiplie par 3,6.","Speed tells the distance travelled per second, in metres per second or km/h. To go from m/s to km/h, multiply by 3.6."],l:["Rappels utiles : v = Δx/Δt ; a = Δv/Δt en m/s² ; mouvement uniforme (a = 0) et uniformément accéléré (v = v₀ + a·t).","Useful reminders: v = Δx/Δt; a = Δv/Δt in m/s²; uniform motion (a = 0) and uniformly accelerated motion (v = v₀ + a·t)."]},
+ intro:{...EK,t:["Tu conduis une voiture sur une route droite. Accélère, garde une vitesse constante, puis freine. Le graphique trace ta vitesse en direct.","You're driving a car on a straight road. Speed up, hold a steady speed, then brake. The graph plots your speed live."],l:["Pilote l'accélération et observe le graphique v(t) : sa pente est l'accélération. Repère les phases uniformes et accélérées.","Control the acceleration and watch the v(t) graph: its slope is the acceleration. Spot the uniform and accelerated phases."]},
+ pred:{q:["Si l'accélération est nulle, la voiture…","If the acceleration is zero, the car…"],o:[["s'arrête","stops"],["garde la même vitesse","keeps the same speed"],["recule","goes backwards"]],c:1},
+ exp:{...EK,t:["L'accélération mesure de combien la vitesse change chaque seconde. Accélération positive : on va de plus en plus vite. Nulle : vitesse constante. Négative : on freine. 10 m/s, c'est 36 km/h.","Acceleration measures how much the speed changes each second. Positive: faster and faster. Zero: constant speed. Negative: braking. 10 m/s is 36 km/h."],l:["Sur le graphique v(t), la pente donne a et l'aire sous la courbe donne la distance. Avec a = 2 m/s² depuis l'arrêt, v = 10 m/s après 5 s et d = ½·a·t² = 25 m.","On the v(t) graph, the slope gives a and the area under the curve gives distance. With a = 2 m/s² from rest, v = 10 m/s after 5 s and d = ½·a·t² = 25 m."]},
+ key:["L'accélération, c'est le changement de vitesse par seconde.","Acceleration is the change in speed per second."],
+ goals:[{k:'v10',a:'tl',t:["Atteins 10 m/s (36 km/h)","Reach 10 m/s (36 km/h)"]},{k:'const',a:'tl',t:["Roule à vitesse constante pendant 3 secondes","Drive at constant speed for 3 seconds"]},{k:'stop',a:'tl',t:["Freine jusqu'à l'arrêt complet","Brake to a complete stop"]}],
+ quiz:[{a:'tl',q:["10 m/s, c'est…","10 m/s is…"],o:["10 km/h","36 km/h","100 km/h"],c:1,w:["10 × 3,6 = 36 km/h.","10 × 3.6 = 36 km/h."]},
+  {a:'tl',q:["Une voiture qui freine a une accélération…","A braking car has an acceleration that is…"],o:[["positive","positive"],["nulle","zero"],["négative","negative"]],c:2,w:["Sa vitesse diminue.","Its speed decreases."]},
+  {a:'tl',q:["Unité de l'accélération ?","Unit of acceleration?"],o:["m/s","m/s²","km/h"],c:1,w:["Des m/s gagnés chaque seconde : m/s².","m/s gained each second: m/s²."]},
+  {a:'l',q:["Depuis l'arrêt avec a = 2 m/s², distance après 5 s ?","From rest with a = 2 m/s², distance after 5 s?"],o:["10 m","25 m","50 m"],c:1,w:["d = ½ × 2 × 5² = 25 m.","d = ½ × 2 × 5² = 25 m."]}],
+ src:SRC_F},
+inertia:{lvl:2,ages:'tl',th:1,lab:'inertia',title:["1re loi de Newton : l'inertie","Newton's 1st law: inertia"],
+ pre:{...EK,t:["Sur Terre, un objet qu'on lance finit toujours par s'arrêter. Mais est-ce vraiment naturel ? Il faut penser à toutes les forces, même invisibles, comme les frottements.","On Earth, a thrown object always ends up stopping. But is that really natural? You have to think of all the forces, even invisible ones, like friction."],l:["Rappels utiles : un référentiel galiléen ; la notion de force résultante ; un mouvement rectiligne uniforme a une vitesse constante en direction et en valeur.","Useful reminders: an inertial frame of reference; the resultant force; uniform straight-line motion has a constant velocity in both size and direction."]},
+ intro:{...EK,t:["Un palet flotte dans l'espace, loin de tout. Donne-lui une pichenette : va-t-il ralentir ? Compare avec un palet posé sur un tapis.","A puck floats in space, far from everything. Give it a flick: will it slow down? Compare with a puck on a carpet."],l:["Teste la première loi de Newton : sans force résultante, la vitesse reste constante. Mets en évidence le rôle des frottements.","Test Newton's first law: with no resultant force, velocity stays constant. Show the role of friction."]},
+ pred:{q:["Dans l'espace, sans frottement, le palet lancé…","In space, with no friction, the flicked puck…"],o:[["ralentit puis s'arrête","slows down then stops"],["continue à la même vitesse","keeps going at the same speed"],["accélère tout seul","speeds up by itself"]],c:1},
+ exp:{...EK,t:["Sans force, un objet en mouvement continue tout droit à la même vitesse, pour toujours : c'est l'inertie. Sur Terre, les objets s'arrêtent parce que des frottements les freinent. C'est aussi pourquoi on attache sa ceinture : en cas de freinage, le corps continue sur sa lancée.","With no force, a moving object keeps going straight at the same speed, forever: that's inertia. On Earth, objects stop because friction slows them. It's also why we wear seat belts: when the car brakes, your body keeps moving."],l:["1re loi : si ΣF = 0, alors v est constante (éventuellement nulle). Les sondes Voyager, lancées en 1977, filent encore sans moteur à plus de 15 km/s. Pour arrêter le palet, il faut une force opposée : la pichenette inverse.","1st law: if ΣF = 0, then v is constant (possibly zero). The Voyager probes, launched in 1977, still coast without engines at over 15 km/s. To stop the puck you need an opposite force: the reverse flick."]},
+ key:["Sans force, un objet garde sa vitesse.","With no force, an object keeps its velocity."],
+ goals:[{k:'kick',a:'tl',t:["Dans l'espace, lance le palet et observe sa vitesse","In space, flick the puck and watch its speed"]},{k:'stop',a:'tl',t:["Arrête le palet avec une pichenette opposée","Stop the puck with an opposite flick"]},{k:'fric',a:'tl',t:["Sur le tapis, regarde le frottement l'arrêter","On the carpet, watch friction stop it"]}],
+ quiz:[{a:'tl',q:["Sans aucune force, un objet en mouvement…","With no force at all, a moving object…"],o:[["s'arrête","stops"],["continue à vitesse constante","keeps going at constant speed"],["tombe","falls"]],c:1,w:["C'est le principe d'inertie.","That's the principle of inertia."]},
+  {a:'tl',q:["Pourquoi un ballon qui roule finit-il par s'arrêter ?","Why does a rolling ball eventually stop?"],o:[["Les frottements le freinent","Friction slows it"],["Il est fatigué","It's tired"],["La Terre tourne","The Earth spins"]],c:0,w:["Frottements avec le sol et l'air.","Friction with the ground and the air."]},
+  {a:'tl',q:["La ceinture de sécurité sert à cause…","Seat belts are needed because of…"],o:[["de l'inertie","inertia"],["de la lumière","light"],["du bruit","noise"]],c:0,w:["Le corps continue sur sa lancée quand la voiture freine.","The body keeps moving when the car brakes."]},
+  {a:'l',q:["Un objet immobile sur lequel la résultante est nulle…","A still object with zero resultant force…"],o:[["reste immobile","stays still"],["se met à bouger","starts moving"],["accélère","accelerates"]],c:0,w:["v reste constante, donc nulle.","v stays constant, so zero."]}],
+ src:["I. Newton, Philosophiæ Naturalis Principia Mathematica, 1687","NASA JPL — Voyager mission status","OpenStax, University Physics Volume 1, chap. 5"]},
+fma:{lvl:2,ages:'tl',th:1,lab:'fma',title:["2e loi de Newton : F = m·a","Newton's 2nd law: F = m·a"],
+ pre:{...EK,t:["La masse mesure la quantité de matière d'un objet, en kilogrammes. Plus un objet est massif, plus il est difficile à mettre en mouvement.","Mass measures how much matter an object has, in kilograms. The more massive an object, the harder it is to get moving."],l:["Rappels utiles : accélération a = Δv/Δt ; force résultante ; proportionnalité directe et inverse.","Useful reminders: acceleration a = Δv/Δt; resultant force; direct and inverse proportionality."]},
+ intro:{...EK,t:["Un chariot sans frottement est tiré par une force réglable. Change la force et la masse : comment varie l'accélération ?","A frictionless cart is pulled by an adjustable force. Change the force and the mass: how does the acceleration change?"],l:["Fais des essais en changeant une seule grandeur à la fois, et vérifie la relation a = F/m.","Run trials changing only one quantity at a time, and check the relation a = F/m."]},
+ pred:{q:["Avec la même force, si on double la masse, l'accélération est…","With the same force, doubling the mass makes the acceleration…"],o:[["doublée","doubled"],["divisée par 2","halved"],["inchangée","unchanged"]],c:1},
+ exp:{...EK,t:["Plus la force est grande, plus l'accélération est forte. Plus la masse est grande, plus l'accélération est faible. C'est la deuxième loi de Newton : F = m × a. Un camion chargé démarre plus lentement qu'une voiture.","The bigger the force, the stronger the acceleration. The bigger the mass, the weaker the acceleration. That's Newton's second law: F = m × a. A loaded truck starts more slowly than a car."],l:["a = F/m : a est proportionnelle à F et inversement proportionnelle à m. 1 newton est la force qui donne 1 m/s² à 1 kg. Exemple : 4 N sur 2 kg donnent 2 m/s² ; sur 4 kg, 1 m/s².","a = F/m: a is proportional to F and inversely proportional to m. 1 newton is the force that gives 1 kg an acceleration of 1 m/s². Example: 4 N on 2 kg gives 2 m/s²; on 4 kg, 1 m/s²."]},
+ key:["F = m × a","F = m × a"],
+ goals:[{k:'run',a:'tl',t:["Lance un premier essai","Run a first trial"]},{k:'a2',a:'tl',t:["Obtiens une accélération de exactement 2 m/s²","Get an acceleration of exactly 2 m/s²"]},{k:'half',a:'l',t:["Double la masse avec la même force et vérifie que a est divisée par 2","Double the mass with the same force and check that a is halved"]}],
+ quiz:[{a:'tl',q:["F = 10 N, m = 5 kg : a = ?","F = 10 N, m = 5 kg: a = ?"],o:["0,5 m/s² / 0.5 m/s²","2 m/s²","50 m/s²"],c:1,w:["a = F/m = 10/5 = 2 m/s².","a = F/m = 10/5 = 2 m/s²."]},
+  {a:'tl',q:["Pour une même force, un objet plus lourd accélère…","For the same force, a heavier object accelerates…"],o:[["plus","more"],["moins","less"],["pareil","the same"]],c:1,w:["a = F/m diminue quand m augmente.","a = F/m decreases as m increases."]},
+  {a:'tl',q:["1 N, c'est la force qui donne à 1 kg une accélération de…","1 N is the force that gives 1 kg an acceleration of…"],o:["1 m/s²","9,81 m/s² / 9.81 m/s²","10 m/s²"],c:0,w:["Définition du newton.","Definition of the newton."]},
+  {a:'l',q:["Force nécessaire pour donner 3 m/s² à 1 500 kg ?","Force needed to give 1,500 kg an acceleration of 3 m/s²?"],o:["500 N","4 500 N / 4,500 N","1 503 N / 1,503 N"],c:1,w:["F = 1 500 × 3 = 4 500 N.","F = 1500 × 3 = 4500 N."]}],
+ src:["I. Newton, Principia, 1687","OpenStax, University Physics Volume 1, chap. 5","BIPM — définition du newton"]},
+rocket:{lvl:2,ages:'tl',th:1,lab:'rocket',title:["3e loi : action-réaction et fusées","3rd law: action-reaction and rockets"],
+ pre:{...EK,t:["Le poids d'un objet, c'est la force avec laquelle la Terre l'attire : environ 10 N par kilogramme. Pour décoller, il faut une force vers le haut plus grande que le poids.","An object's weight is the force with which the Earth pulls it: about 10 N per kilogram. To take off, you need an upward force bigger than the weight."],l:["Rappels utiles : P = m·g ; 1 kN = 1 000 N ; deuxième loi a = ΣF/m ; une force s'exerce toujours entre deux objets.","Useful reminders: W = m·g; 1 kN = 1000 N; second law a = ΣF/m; a force always acts between two objects."]},
+ intro:{...EK,t:["Une petite fusée de 1 000 kg attend sur son pas de tir. Règle la poussée du moteur et allume ! Arriveras-tu à décoller et à atteindre 100 m ?","A small 1,000 kg rocket waits on its launch pad. Set the engine thrust and ignite! Can you lift off and reach 100 m?"],l:["La fusée éjecte des gaz vers le bas ; les gaz la poussent vers le haut. Compare la poussée au poids (≈ 9,8 kN) et calcule l'accélération au décollage.","The rocket pushes gas downwards; the gas pushes the rocket upwards. Compare thrust with weight (≈ 9.8 kN) and work out the take-off acceleration."]},
+ pred:{q:["Une fusée de 1 000 kg avec une poussée de 5 kN…","A 1,000 kg rocket with 5 kN of thrust…"],o:[["décolle doucement","lifts off gently"],["ne décolle pas","doesn't lift off"],["explose","explodes"]],c:1},
+ exp:{...EK,t:["Quand un objet exerce une force sur un autre, l'autre exerce une force égale et opposée : c'est la 3e loi de Newton. La fusée pousse les gaz vers le bas, les gaz poussent la fusée vers le haut. Elle décolle seulement si cette poussée dépasse son poids.","When one object pushes on another, the other pushes back equally and oppositely: Newton's third law. The rocket pushes the gas down, the gas pushes the rocket up. It lifts off only if this thrust exceeds its weight."],l:["Au décollage : a = (T − m·g)/m. Avec T = 20 kN et m = 1 000 kg : a ≈ (20 000 − 9 810)/1 000 ≈ 10,2 m/s². La fusée n'a pas besoin d'air pour pousser : elle fonctionne aussi dans le vide de l'espace. (Ici, la perte de masse du carburant est négligée.)","At lift-off: a = (T − m·g)/m. With T = 20 kN and m = 1000 kg: a ≈ (20,000 − 9,810)/1000 ≈ 10.2 m/s². A rocket doesn't need air to push against: it works in the vacuum of space too. (Fuel mass loss is ignored here.)"]},
+ key:["Action et réaction : forces égales et opposées.","Action and reaction: equal and opposite forces."],
+ goals:[{k:'stay',a:'tl',t:["Allume le moteur avec une poussée trop faible","Ignite with too little thrust"]},{k:'lift',a:'tl',t:["Fais décoller la fusée","Make the rocket lift off"]},{k:'h100',a:'tl',t:["Atteins 100 m d'altitude","Reach 100 m altitude"]}],
+ quiz:[{a:'tl',q:["Une fusée avance grâce…","A rocket moves thanks to…"],o:[["aux gaz éjectés vers l'arrière","gas pushed out backwards"],["à l'air qu'elle pousse","the air it pushes"],["à ses ailes","its wings"]],c:0,w:["Action-réaction avec les gaz éjectés.","Action-reaction with the ejected gas."]},
+  {a:'tl',q:["Pour décoller, la poussée doit être…","To lift off, thrust must be…"],o:[["plus petite que le poids","smaller than the weight"],["plus grande que le poids","bigger than the weight"],["égale à zéro","zero"]],c:1,w:["Sinon la résultante pointe vers le bas.","Otherwise the resultant points down."]},
+  {a:'tl',q:["Quand tu sautes d'une barque, la barque…","When you jump off a rowing boat, the boat…"],o:[["recule","moves backwards"],["avance avec toi","moves with you"],["ne bouge pas","doesn't move"]],c:0,w:["Tu la pousses, elle te pousse en sens opposé.","You push it, it pushes you the opposite way."]},
+  {a:'l',q:["T = 15 kN, m = 1 000 kg : accélération au décollage ?","T = 15 kN, m = 1000 kg: take-off acceleration?"],o:["≈ 5,2 m/s² / ≈ 5.2 m/s²","15 m/s²","≈ 24,8 m/s² / ≈ 24.8 m/s²"],c:0,w:["(15 000 − 9 810)/1 000 ≈ 5,2 m/s².","(15,000 − 9,810)/1000 ≈ 5.2 m/s²."]}],
+ src:["NASA Glenn Research Center — Beginner's Guide to Rockets","I. Newton, Principia, 1687","ESA — How rockets work"]},
+coaster:{lvl:2,ages:'tl',th:1,lab:'coaster',title:["Montagnes russes : énergies","Roller coaster: energy"],
+ pre:{...EK,t:["L'énergie, c'est ce qui permet de faire bouger, chauffer ou éclairer. Elle se mesure en joules. Elle ne disparaît jamais : elle change de forme.","Energy is what makes things move, heat up or light up. It is measured in joules. It never disappears: it changes form."],l:["Rappels utiles : énergie potentielle de pesanteur Ep = m·g·h ; énergie cinétique Ec = ½·m·v² ; énergie mécanique Em = Ep + Ec.","Useful reminders: gravitational potential energy Ep = m·g·h; kinetic energy Ek = ½·m·v²; mechanical energy Em = Ep + Ek."]},
+ intro:{...EK,t:["Règle la hauteur de départ du wagon et lâche-le. Les barres montrent son énergie de hauteur et son énergie de mouvement. Passera-t-il la grande bosse ?","Set the cart's starting height and let it go. The bars show its height energy and motion energy. Will it get over the big hill?"],l:["Suis les échanges entre Ep et Ec, puis active les frottements pour voir apparaître l'énergie thermique. Trouve la hauteur minimale pour franchir la bosse.","Follow the exchanges between Ep and Ek, then turn on friction to see thermal energy appear. Find the minimum height to clear the hill."]},
+ pred:{q:["Sans frottement, le wagon peut-il monter plus haut que son point de départ ?","Without friction, can the cart climb higher than where it started?"],o:[["Oui","Yes"],["Non","No"],["Seulement s'il va vite","Only if it's fast"]],c:1},
+ exp:{...EK,t:["En descendant, l'énergie de hauteur se transforme en vitesse ; en montant, c'est l'inverse. Sans frottement, l'énergie totale reste la même : le wagon ne peut jamais dépasser sa hauteur de départ. Avec frottements, une partie part en chaleur.","Going down, height energy turns into speed; going up, the reverse. Without friction, the total energy stays the same: the cart can never go higher than its start. With friction, some energy turns into heat."],l:["Em = m·g·h + ½·m·v² se conserve sans frottement : v = √(2g(h₀ − h)). Pour franchir une bosse de 2,6 m, il faut h₀ > 2,6 m. Avec frottements, Em diminue et l'énergie dissipée devient de l'énergie thermique.","Em = m·g·h + ½·m·v² is conserved without friction: v = √(2g(h₀ − h)). To clear a 2.6 m hill, you need h₀ > 2.6 m. With friction, Em decreases and the dissipated energy becomes thermal energy."]},
+ key:["L'énergie se transforme, mais ne disparaît pas.","Energy changes form, but never disappears."],
+ goals:[{k:'finish',a:'tl',t:["Fais arriver le wagon au bout du circuit","Get the cart to the end of the track"]},{k:'back',a:'tl',t:["Pars trop bas : le wagon fait demi-tour","Start too low: the cart turns back"]},{k:'fric',a:'tl',t:["Active les frottements et observe l'énergie thermique","Turn on friction and watch the thermal energy"]}],
+ quiz:[{a:'tl',q:["En descendant une pente, le wagon gagne…","Going downhill, the cart gains…"],o:[["de l'énergie de mouvement","motion energy"],["de l'énergie de hauteur","height energy"],["de la masse","mass"]],c:0,w:["L'énergie potentielle devient cinétique.","Potential energy becomes kinetic."]},
+  {a:'tl',q:["Avec frottements, l'énergie « perdue » devient…","With friction, the 'lost' energy becomes…"],o:[["de la chaleur","heat"],["du vide","nothing"],["de la lumière","light"]],c:0,w:["Elle est dissipée en énergie thermique.","It is dissipated as thermal energy."]},
+  {a:'tl',q:["L'énergie se mesure en…","Energy is measured in…"],o:[["newtons","newtons"],["joules","joules"],["watts","watts"]],c:1,w:["L'unité d'énergie est le joule (J).","The unit of energy is the joule (J)."]},
+  {a:'l',q:["Vitesse en bas d'une chute de 5 m sans frottement ?","Speed at the bottom of a 5 m drop without friction?"],o:["≈ 5 m/s","≈ 9,9 m/s / ≈ 9.9 m/s","≈ 49 m/s"],c:1,w:["v = √(2 × 9,81 × 5) ≈ 9,9 m/s.","v = √(2 × 9.81 × 5) ≈ 9.9 m/s."]}],
+ src:["OpenStax, University Physics Volume 1, chap. 8","J. P. Joule, équivalent mécanique de la chaleur, 1845","Fédération Wallonie-Bruxelles — Référentiel de Sciences"]},
+projectile:{lvl:3,ages:'l',th:1,lab:'projectile',title:["Chute libre et tir parabolique","Free fall and projectiles"],
+ pre:{...EK,t:E2,l:["Rappels utiles : décomposer un vecteur vitesse en composantes horizontale v·cos θ et verticale v·sin θ ; équations du mouvement uniforme et uniformément accéléré ; sin 2θ est maximal pour θ = 45°.","Useful reminders: split a velocity into horizontal v·cos θ and vertical v·sin θ components; equations of uniform and uniformly accelerated motion; sin 2θ is largest for θ = 45°."]},
+ intro:{...EK,t:E2,l:["Un canon tire un boulet sans frottement de l'air. Règle l'angle et la vitesse pour atteindre la cible. Le mouvement horizontal est uniforme, le mouvement vertical est une chute libre.","A cannon fires a ball with no air drag. Set the angle and speed to hit the target. The horizontal motion is uniform, the vertical motion is free fall."]},
+ pred:{q:["À vitesse fixée, quel angle donne la plus grande portée ?","For a fixed speed, which angle gives the longest range?"],o:["30°","45°","60°"],c:1},
+ exp:{...EK,t:E2,l:["x(t) = v·cos θ·t et y(t) = v·sin θ·t − ½·g·t² : la trajectoire est une parabole. Portée R = v²·sin 2θ / g, maximale à 45°. Deux angles complémentaires (30° et 60°) donnent la même portée. Dans la réalité, la résistance de l'air réduit la portée et déplace l'angle optimal un peu sous 45°.","x(t) = v·cos θ·t and y(t) = v·sin θ·t − ½·g·t²: the path is a parabola. Range R = v²·sin 2θ / g, largest at 45°. Two complementary angles (30° and 60°) give the same range. In reality, air resistance reduces the range and moves the best angle slightly below 45°."]},
+ key:["Portée maximale à 45°, sans frottement.","Maximum range at 45°, without drag."],
+ goals:[{k:'hit',a:'l',t:["Touche la cible","Hit the target"]},{k:'a45',a:'l',t:["Tire à 45° et compare la portée","Fire at 45° and compare the range"]},{k:'comp',a:'l',t:["Montre que deux angles complémentaires donnent la même portée","Show that two complementary angles give the same range"]}],
+ quiz:[{a:'l',q:["La trajectoire d'un projectile sans frottement est…","A projectile's path without drag is…"],o:[["une droite","a straight line"],["une parabole","a parabola"],["un cercle","a circle"]],c:1,w:["y dépend de x²: c'est une parabole.","y depends on x²: it's a parabola."]},
+  {a:'l',q:["v = 20 m/s, θ = 45° : portée ?","v = 20 m/s, θ = 45°: range?"],o:["≈ 20 m","≈ 40,8 m / ≈ 40.8 m","≈ 81,5 m / ≈ 81.5 m"],c:1,w:["R = 400 × 1 / 9,81 ≈ 40,8 m.","R = 400 × 1 / 9.81 ≈ 40.8 m."]},
+  {a:'l',q:["Pendant le vol, la vitesse horizontale…","During flight, the horizontal speed…"],o:[["reste constante","stays constant"],["augmente","increases"],["s'annule au sommet","becomes zero at the top"]],c:0,w:["Aucune force horizontale sans frottement.","No horizontal force without drag."]}],
+ src:["OpenStax, University Physics Volume 1, chap. 4","Galilée, Discours concernant deux sciences nouvelles, 1638"]},
+circular:{lvl:3,ages:'l',th:1,lab:'circular',title:["Mouvement circulaire","Circular motion"],
+ pre:{...EK,t:E2,l:["Rappels utiles : la vitesse est un vecteur, tangent à la trajectoire ; changer de direction, c'est accélérer ; deuxième loi ΣF = m·a.","Useful reminders: velocity is a vector, tangent to the path; changing direction means accelerating; second law ΣF = m·a."]},
+ intro:{...EK,t:E2,l:["Une balle de 0,5 kg tourne au bout d'une ficelle. Règle le rayon et la vitesse, observe la tension, puis coupe la ficelle : où part la balle ?","A 0.5 kg ball spins on the end of a string. Set the radius and speed, watch the tension, then cut the string: where does the ball go?"]},
+ pred:{q:["Si on coupe la ficelle, la balle part…","If you cut the string, the ball flies off…"],o:[["vers le centre","towards the centre"],["tout droit, tangente au cercle","straight, along the tangent"],["en spirale vers l'extérieur","spiralling outwards"]],c:1},
+ exp:{...EK,t:E2,l:["Même à vitesse constante, un mouvement circulaire est accéléré, vers le centre : a = v²/r. La ficelle fournit la force centripète F = m·v²/r. Doubler v multiplie F par 4 ; diviser r par 2 double F. Sans ficelle, plus de force : la balle continue tout droit, selon la tangente (1re loi).","Even at constant speed, circular motion is accelerated, towards the centre: a = v²/r. The string provides the centripetal force F = m·v²/r. Doubling v multiplies F by 4; halving r doubles F. Without the string, there is no force: the ball goes straight on, along the tangent (1st law)."]},
+ key:["F = m·v²/r, dirigée vers le centre.","F = m·v²/r, pointing to the centre."],
+ goals:[{k:'cut',a:'l',t:["Coupe la ficelle et observe la trajectoire","Cut the string and watch the path"]},{k:'F20',a:'l',t:["Obtiens une tension d'au moins 20 N","Get a tension of at least 20 N"]},{k:'quad',a:'l',t:["Double la vitesse au même rayon : la force est multipliée par 4","Double the speed at the same radius: the force is multiplied by 4"]}],
+ quiz:[{a:'l',q:["Dans un mouvement circulaire uniforme, l'accélération est dirigée…","In uniform circular motion, acceleration points…"],o:[["vers le centre","towards the centre"],["selon la tangente","along the tangent"],["vers l'extérieur","outwards"]],c:0,w:["Accélération centripète a = v²/r.","Centripetal acceleration a = v²/r."]},
+  {a:'l',q:["m = 0,5 kg, v = 4 m/s, r = 1 m : tension ?","m = 0.5 kg, v = 4 m/s, r = 1 m: tension?"],o:["2 N","8 N","16 N"],c:1,w:["F = 0,5 × 16 / 1 = 8 N.","F = 0.5 × 16 / 1 = 8 N."]},
+  {a:'l',q:["Si on double la vitesse, la force centripète est…","If the speed doubles, the centripetal force is…"],o:[["×2","×2"],["×4","×4"],["÷2","÷2"]],c:1,w:["F dépend de v².","F depends on v²."]}],
+ src:["OpenStax, University Physics Volume 1, chap. 6","C. Huygens, De vi centrifuga, 1659"]},
+collide:{lvl:3,ages:'l',th:1,lab:'collide',title:["Quantité de mouvement et collisions","Momentum and collisions"],
+ pre:{...EK,t:E2,l:["Rappels utiles : quantité de mouvement p = m·v (en kg·m/s), grandeur vectorielle ; énergie cinétique Ec = ½·m·v² ; système isolé.","Useful reminders: momentum p = m·v (in kg·m/s), a vector quantity; kinetic energy Ek = ½·m·v²; isolated system."]},
+ intro:{...EK,t:E2,l:["Deux chariots sans frottement se percutent. Choisis leurs masses, leurs vitesses et le type de choc : élastique (ils rebondissent) ou mou (ils s'accrochent). Compare p et Ec avant et après.","Two frictionless carts collide. Choose their masses, speeds and the type of collision: elastic (they bounce) or inelastic (they stick). Compare p and Ek before and after."]},
+ pred:{q:["Choc élastique, masses égales, le chariot 2 au repos : après le choc, le chariot 1…","Elastic collision, equal masses, cart 2 at rest: after the collision, cart 1…"],o:[["s'arrête","stops"],["rebondit en arrière","bounces back"],["continue avec le chariot 2","moves on with cart 2"]],c:0},
+ exp:{...EK,t:E2,l:["Dans un système isolé, la quantité de mouvement totale se conserve toujours : m₁v₁ + m₂v₂ = m₁v₁' + m₂v₂'. Dans un choc élastique, Ec se conserve aussi : avec des masses égales, les vitesses s'échangent (pendule de Newton). Dans un choc mou, les chariots repartent ensemble à v = (m₁v₁ + m₂v₂)/(m₁ + m₂) et une partie de Ec est dissipée.","In an isolated system, total momentum is always conserved: m₁v₁ + m₂v₂ = m₁v₁' + m₂v₂'. In an elastic collision, Ek is conserved too: with equal masses, the speeds swap (Newton's cradle). In an inelastic collision, the carts move off together at v = (m₁v₁ + m₂v₂)/(m₁ + m₂) and some Ek is dissipated."]},
+ key:["La quantité de mouvement totale se conserve.","Total momentum is conserved."],
+ goals:[{k:'el',a:'l',t:["Réalise un choc élastique","Run an elastic collision"]},{k:'in',a:'l',t:["Réalise un choc mou (les chariots s'accrochent)","Run an inelastic collision (the carts stick)"]},{k:'rest',a:'l',t:["Fais s'arrêter net le chariot 1 après un choc élastique","Make cart 1 stop dead after an elastic collision"]}],
+ quiz:[{a:'l',q:["Dans tout choc d'un système isolé, ce qui se conserve toujours, c'est…","In any collision of an isolated system, what is always conserved is…"],o:[["l'énergie cinétique","kinetic energy"],["la quantité de mouvement","momentum"],["la vitesse de chaque objet","each object's speed"]],c:1,w:["Ec n'est conservée que dans un choc élastique.","Ek is conserved only in an elastic collision."]},
+  {a:'l',q:["2 kg à 3 m/s percutent 1 kg au repos et s'accrochent. Vitesse finale ?","2 kg at 3 m/s hit 1 kg at rest and stick. Final speed?"],o:["1 m/s","2 m/s","3 m/s"],c:1,w:["(2 × 3 + 0)/3 = 2 m/s.","(2 × 3 + 0)/3 = 2 m/s."]},
+  {a:'l',q:["Unité de la quantité de mouvement ?","Unit of momentum?"],o:["kg·m/s","N/m","J"],c:0,w:["p = m·v : kg × m/s.","p = m·v: kg × m/s."]}],
+ src:["OpenStax, University Physics Volume 1, chap. 9","C. Huygens, De motu corporum ex percussione, 1656"]}
+});
+THEMES[1].m=['push','fall','friction','lever','float','pressure','kin','inertia','fma','rocket','coaster','projectile','circular','collide'];
+Object.assign(GH,{
+ push:{right:["Mets plus de force à gauche, qui pousse vers la droite, qu'à droite. Au moins 30 newtons de différence pour vaincre le frottement.","Put more force on the left, which pushes right, than on the right. At least 30 newtons more to beat friction."],left:["Cette fois, pousse plus fort depuis la droite.","This time, push harder from the right."],bal:["Règle les deux côtés sur la même valeur, par exemple 50 newtons chacun.","Set both sides to the same value, for example 50 newtons each."]},
+ fall:{air:["Choisis Terre avec air, puis appuie sur Lâcher.","Choose Earth with air, then tap Drop."],vac:["Choisis Terre sans air, comme dans un tube vide, puis lâche les objets.","Choose Earth without air, like in an empty tube, then drop the objects."],moon:["Choisis la Lune, puis lâche les objets : regarde le temps de chute.","Choose the Moon, then drop the objects: look at the fall time."]},
+ friction:{ice:["Choisis la glace, puis appuie sur Lancer.","Choose ice, then tap Launch."],wood:["Choisis le bois, puis lance le palet.","Choose wood, then launch the puck."],carpet:["Choisis le tapis, puis lance le palet.","Choose carpet, then launch the puck."]},
+ lever:{bal1:["Mets 2 kilos de chaque côté, à la même distance du pivot.","Put 2 kilos on each side, at the same distance from the pivot."],bal2:["Mets 2 kilos à 1 mètre d'un côté, et 1 kilo à 2 mètres de l'autre.","Put 2 kilos at 1 metre on one side, and 1 kilo at 2 metres on the other."],bal3:["Mets 3 kilos à 0,5 mètre, et 1 kilo à 1,5 mètre de l'autre côté.","Put 3 kilos at 0.5 metres, and 1 kilo at 1.5 metres on the other side."]},
+ float:{float:["Choisis le bouchon ou le bois, puis appuie sur Plonger.","Choose cork or wood, then tap Drop in."],sink:["Choisis l'acier, puis plonge-le.","Choose steel, then drop it in."],egg:["Choisis l'œuf et la mer Morte, très salée, puis plonge-le.","Choose the egg and the very salty Dead Sea, then drop it in."],ice:["Choisis le glaçon et l'eau douce, puis lis la partie immergée en haut.","Choose the ice cube and fresh water, then read the submerged part at the top."]},
+ pressure:{d10:["Fais glisser le curseur de profondeur jusqu'à 10 mètres.","Slide the depth cursor down to 10 metres."],p4:["Descends encore, vers 30 mètres.","Go deeper, to about 30 metres."],up:["Après avoir plongé, remonte le curseur jusqu'à 0 mètre.","After diving, slide the cursor back up to 0 metres."]},
+ kin:{v10:["Mets l'accélération à plus 2 et attends que la vitesse dépasse 10.","Set the acceleration to plus 2 and wait until the speed passes 10."],const:["Quand tu roules, remets l'accélération à 0 et attends 3 secondes.","While moving, set the acceleration back to 0 and wait 3 seconds."],stop:["Mets une accélération négative pour freiner jusqu'à 0.","Use a negative acceleration to brake down to 0."]},
+ inertia:{kick:["Choisis l'espace, puis donne une pichenette vers la droite.","Choose space, then give a flick to the right."],stop:["Le palet bouge ? Donne exactement une pichenette dans l'autre sens.","Is the puck moving? Give exactly one flick the other way."],fric:["Choisis le tapis, puis donne une pichenette.","Choose the carpet, then give a flick."]},
+ fma:{run:["Choisis une masse et une force, puis appuie sur Lancer.","Choose a mass and a force, then tap Launch."],a2:["Il faut F divisé par m égal 2 : par exemple 4 newtons pour 2 kilos.","You need F divided by m equal to 2: for example 4 newtons for 2 kilos."],half:["Fais un essai, puis garde la même force et double la masse, par exemple de 2 à 4 kilos.","Run a trial, then keep the same force and double the mass, for example from 2 to 4 kilos."]},
+ rocket:{stay:["Règle la poussée sous 9 kilonewtons, puis allume le moteur.","Set the thrust below 9 kilonewtons, then ignite."],lift:["Règle la poussée au-dessus de 10 kilonewtons, puis allume.","Set the thrust above 10 kilonewtons, then ignite."],h100:["Avec une poussée d'au moins 15 kilonewtons, laisse le moteur allumé quelques secondes.","With at least 15 kilonewtons of thrust, keep the engine on for a few seconds."]},
+ coaster:{finish:["Monte la hauteur de départ au-dessus de 2,8 mètres, puis lâche le wagon.","Raise the starting height above 2.8 metres, then release the cart."],back:["Mets la hauteur de départ sous 2,5 mètres et lâche le wagon.","Set the starting height below 2.5 metres and release the cart."],fric:["Active les frottements, puis lâche le wagon et regarde la barre de chaleur.","Turn on friction, then release the cart and watch the heat bar."]},
+ projectile:{hit:["Regarde la distance de la cible, puis ajuste la vitesse avec un angle de 45 degrés.","Look at the target distance, then adjust the speed with a 45-degree angle."],a45:["Règle l'angle sur 45 degrés et tire.","Set the angle to 45 degrees and fire."],comp:["Tire à 30 degrés, puis à 60 degrés, sans changer la vitesse.","Fire at 30 degrees, then at 60 degrees, without changing the speed."]},
+ circular:{cut:["Appuie sur Couper la ficelle.","Tap Cut the string."],F20:["Monte la vitesse à 6 mètres par seconde et baisse le rayon sous 0,9 mètre.","Raise the speed to 6 metres per second and lower the radius below 0.9 metres."],quad:["Règle la vitesse sur 2, puis passe à 4 sans toucher au rayon.","Set the speed to 2, then go to 4 without touching the radius."]},
+ collide:{el:["Choisis Choc élastique, puis appuie sur Lancer.","Choose Elastic, then tap Launch."],in:["Choisis Choc mou, puis lance.","Choose Inelastic, then launch."],rest:["Choc élastique, deux masses égales, et le chariot 2 à l'arrêt, vitesse 0.","Elastic collision, two equal masses, and cart 2 at rest, speed 0."]}
+});
+/* ================= PLANET 2 : FORCES & MOTION — labs ================= */
+const fN=(x,d=2)=>{const s=(+x.toFixed(d)).toString();return S.lang==='en'?s:s.replace('.',',')};
+const FX={
+ slider(lbl,min,max,step,val,unit,on){const r=el('div','');r.innerHTML=`<div class="lr" style="justify-content:space-between"><label>${lbl}</label><b class="sv" style="font:700 20px Fredoka,Nunito,sans-serif"></b></div><input class="rng" type="range" min="${min}" max="${max}" step="${step}" value="${val}">`;const i=r.querySelector('input'),b=r.querySelector('.sv');const up=()=>{b.textContent=fN(+i.value)+' '+unit};i.oninput=()=>{up();on(+i.value)};up();r.set=v=>{i.value=v;up()};r.val=()=>+i.value;return r},
+ btn(txt,cls,on){const b=el('button',cls||'tog',txt);b.onclick=()=>{tick();on(b)};return b},
+ row(...a){const r=el('div','lr');a.forEach(e=>r.appendChild(e));return r},
+ seg(opts,cur,on){const r=el('div','lr');const bs=opts.map(([v,l])=>{const b=el('button','tog'+(v===cur?' on':''),l);b.onclick=()=>{tick();bs.forEach(x=>x.classList.toggle('on',x===b));on(v)};r.appendChild(b);return b});return r},
+ arrow(col){const g=new THREE.Group();const m=PM(col,{emissive:col,emissiveIntensity:.25});const sh=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1,12),m);g.add(sh);const hd=new THREE.Mesh(new THREE.ConeGeometry(.12,.28,16),m);g.add(hd);const up=new V3(0,1,0);g.set=(from,vec)=>{const L=vec.length();g.visible=L>.03;if(!g.visible)return;g.position.copy(from);g.quaternion.setFromUnitVectors(up,vec.clone().normalize());const s=Math.max(.01,L-.28);sh.scale.y=s;sh.position.y=s/2;hd.position.y=s+.14};return g},
+ box(w,h,d,col,o){return new THREE.Mesh(new THREE.BoxGeometry(w,h,d),PM(col,o||{}))},
+ tex(draw,w=256,h=256){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t},
+ table(){const t=el('table','cnt');return t}
+};
+const WOODT=()=>FX.tex((x,w,h)=>{x.fillStyle='#b5834a';x.fillRect(0,0,w,h);for(let i=0;i<4;i++){x.fillStyle=i%2?'#a8763f':'#bf8d52';x.fillRect(0,i*h/4,w,h/4-4);x.fillStyle='#6b4423';x.fillRect(0,i*h/4+h/4-4,w,4)}x.strokeStyle='#8a5a2e';x.lineWidth=10;x.strokeRect(5,5,w-10,h-10);x.beginPath();x.moveTo(10,10);x.lineTo(w-10,h-10);x.stroke()});
+function robot(col){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.CapsuleGeometry(.2,.35,6,12),PM(col));b.position.y=.4;g.add(b);const h=new THREE.Mesh(sphG,PM(0xf2f4ff));h.scale.setScalar(.18);h.position.y=.88;g.add(h);for(const s of[-1,1]){const e=new THREE.Mesh(sphG,new THREE.MeshBasicMaterial({color:0x14161f}));e.scale.setScalar(.035);e.position.set(.15,.9,s*.07);g.add(e)}const a=new THREE.Mesh(new THREE.CapsuleGeometry(.05,.3,4,8),PM(col));a.rotation.z=Math.PI/2;a.position.set(.25,.5,0);g.add(a);return g}
+
+/* ---- 1. push : tug of forces ---- */
+LABS.push=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,1.6,7.4);
+ const g=new THREE.Group();scene.add(g);const fl=FX.box(11,.1,2.4,0x3a4470,{roughness:.7,clearcoat:0});fl.position.y=-1.65;g.add(fl);
+ const crate=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.1,1.1),PM(0xffffff,{map:WOODT(),roughness:.7,clearcoat:.1}));crate.position.y=-1.05;g.add(crate);
+ const rL=robot(0x3ee08f),rR=robot(0xff8a3d);rR.rotation.y=Math.PI;g.add(rL,rR);rL.position.y=rR.position.y=-1.6;
+ const aR=FX.arrow(0x3ee08f),aL=FX.arrow(0xff8a3d),aN=FX.arrow(0xffd23f);g.add(aR,aL,aN);
+ let FD=0,FG=0,x=0,v=0,balT=0;const m=10,fs=19.6,fk=14.7;
+ const sD=FX.slider(T(['Robot vert → (pousse vers la droite)','Green robot → (pushes right)']),0,100,10,0,'N',val=>{FD=val}),sG=FX.slider(T(['Robot orange ← (pousse vers la gauche)','Orange robot ← (pushes left)']),0,100,10,0,'N',val=>{FG=val});
+ const rs=FX.btn(T(['Remettre au centre','Back to the centre']),'tog',()=>{x=0;v=0});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(sD,sG,rs);ui.appendChild(lc);
+ let dd=0;
+ return{update(dt,time){
+  if(ctx.demo){dd+=dt;const ph=Math.floor(dd/4)%3;const tg=[[60,20],[20,60],[50,50]][ph];if(FD!==tg[0]||FG!==tg[1]){FD=tg[0];FG=tg[1];sD.set(FD);sG.set(FG)}if(Math.abs(x)>3){x=0;v=0}}
+  const Fn=FD-FG;if(Math.abs(v)<1e-3&&Math.abs(Fn)<=fs){v=0}else{const s=Math.sign(v)||Math.sign(Fn);const a=(Fn-s*fk)/m;const nv=v+a*dt;if(v!==0&&Math.sign(nv)!==Math.sign(v)&&Math.abs(Fn)<=fs)v=0;else v=nv}
+  x+=v*dt;if(x>4){x=4;v=0}if(x<-4){x=-4;v=0}
+  crate.position.x=x;rL.position.x=x-1.05;rR.position.x=x+1.05;rL.rotation.z=FD?-.12:0;rR.rotation.z=FG?.12:0;
+  aR.set(new V3(x-.55-FD/40,-1.05,.7),new V3(FD/40,0,0));aL.set(new V3(x+.55+FG/40,-1.05,.7),new V3(-FG/40,0,0));aN.set(new V3(x,-.2,0),new V3(Fn/40,0,0));
+  if(!ctx.demo){if(x>2)ctx.hit('right');if(x<-2)ctx.hit('left');if(FD>=30&&FD===FG&&v===0){balT+=dt;if(balT>1)ctx.hit('bal')}else balT=0}
+  const kid=S.age==='k';ctx.hud(`<span class="hb">${kid?(Fn>0?T(['Plus fort vers la droite →','Stronger to the right →']):Fn<0?T(['← Plus fort vers la gauche','← Stronger to the left']):T(['Forces égales','Equal forces'])):T(['Force résultante','Resultant force'])+' : '+fN(Math.abs(Fn),0)+' N '+(Fn>0?'→':Fn<0?'←':'')}</span><span class="hb">${v===0?T(['Immobile','Still']):T(['En mouvement','Moving'])+(kid?'':' · '+fN(Math.abs(v),1)+' m/s')}</span>${!kid&&Fn!==0&&Math.abs(Fn)<=fs&&v===0?`<span class="hb">${T(['Le frottement retient la caisse','Friction holds the crate'])}</span>`:''}`);
+ },endDemo(){FD=FG=0;sD.set(0);sG.set(0);x=0;v=0}};
+};
+
+/* ---- 2. fall : Galileo ---- */
+LABS.fall=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,.6,8.2);
+ const g=new THREE.Group();scene.add(g);const H=10,K=.33,top=1.65,gnd=-1.65;
+ const tw=FX.box(3.6,3.6,.3,0x55608c,{roughness:.8,clearcoat:0});tw.position.set(0,0,-1);g.add(tw);
+ for(let i=0;i<=10;i+=2){const l=FX.box(3.6,.02,.05,0xcfd8ff);l.position.set(0,gnd+i*K,-.84);g.add(l)}
+ const gr=FX.box(6,.1,2.5,0x3a6b3a,{roughness:.9,clearcoat:0});gr.position.y=gnd-.05;g.add(gr);
+ const tube=new THREE.Mesh(new THREE.CylinderGeometry(2.1,2.1,3.7,48,1,true),new THREE.MeshPhysicalMaterial({color:0xdff0ff,transparent:true,opacity:.1,side:THREE.DoubleSide,depthWrite:false}));g.add(tube);
+ const ball=new THREE.Mesh(sphG,PM(0xc9ced8,{metalness:1,roughness:.15}));ball.scale.setScalar(.16);
+ const paper=new THREE.Mesh(new THREE.IcosahedronGeometry(.18,1),PM(0xf5f5f0,{roughness:.9,clearcoat:0,flatShading:true}));
+ const fth=new THREE.Group();const vane=new THREE.Mesh(sphG,PM(0xffffff,{roughness:.9,clearcoat:0}));vane.scale.set(.07,.015,.32);fth.add(vane);const rach=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.7,6),PM(0xe8e0c8));rach.rotation.x=Math.PI/2;fth.add(rach);
+ const O=[{m:ball,x:-1.1,vt:0,n:['Bille d\'acier','Steel ball']},{m:paper,x:0,vt:4,n:['Boule de papier','Paper ball']},{m:fth,x:1.1,vt:.9,n:['Plume','Feather']}];O.forEach(o=>{g.add(o.m);o.m.position.set(o.x,top,0)});
+ let env='air',run=false,t=0,done=false;const ENV={air:{g:9.81,air:true,n:['Terre avec air','Earth with air']},vac:{g:9.81,air:false,n:['Terre sans air','Earth without air']},moon:{g:1.62,air:false,n:['Lune','Moon']}};
+ function reset(){run=false;t=0;done=false;O.forEach(o=>{o.y=0;o.v=0;o.t=null;o.m.position.set(o.x,top,0);o.m.rotation.set(0,0,0)});hud()}
+ function hud(){ctx.hud(`<span class="hb">${T(ENV[env].n)} · g = ${fN(ENV[env].g)} N/kg</span><span class="hb big">${fN(t,2)} s</span>`+O.map(o=>`<span class="hb">${T(o.n)} : ${o.t!=null?fN(o.t,2)+' s':'…'}</span>`).join(''))}
+ const sg=FX.seg([['air',T(['Terre avec air','Earth with air'])],['vac',T(['Terre sans air','Earth, no air'])],['moon',T(['Lune','Moon'])]],env,v=>{env=v;tube.visible=v==='vac';reset()});
+ const go=FX.btn(T(['Lâcher !','Drop!']),'btn',()=>{reset();run=true});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(sg,FX.row(go),el('p','',`<small style="color:var(--mut);font-weight:700">${T(['Hauteur de la tour : 10 m','Tower height: 10 m'])}</small>`));ui.appendChild(lc);tube.visible=false;
+ reset();let dd=0;
+ return{update(dt,time){
+  if(ctx.demo){dd+=dt;if(!run&&dd>2){env=dd<14?'air':'vac';tube.visible=env==='vac';reset();run=true}}
+  if(run){t+=dt;const E=ENV[env];let all=true;O.forEach(o=>{if(o.t!=null)return;all=false;const a=E.air&&o.vt?E.g*(1-(o.v/o.vt)**2):E.g;o.v+=a*dt;o.y+=o.v*dt;if(o.y>=H){o.y=H;o.t=t}o.m.position.y=top-o.y*K;
+    if(o.m===fth&&E.air){o.m.position.x=o.x+Math.sin(t*3)*.25;o.m.rotation.z=Math.sin(t*3)*.5}});
+   hud();if(all&&!done){done=true;run=false;if(!ctx.demo)ctx.hit(env);}}
+ },endDemo(){env='air';tube.visible=false;reset()}};
+};
+
+/* ---- 3. friction ---- */
+LABS.friction=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(-3,2.6,6);LAB.ctl&&LAB.ctl.target.set(-3,-1.4,0);
+ const g=new THREE.Group();scene.add(g);const K=.5,x0=-5.5;
+ const SF={ice:{mu:.02,c:0xcfefff,r:.05,n:['Glace','Ice']},wood:{mu:.3,c:0xb5834a,r:.6,n:['Bois','Wood']},carpet:{mu:.6,c:0xa8323e,r:1,n:['Tapis','Carpet']}};
+ const lane=new THREE.Mesh(new THREE.BoxGeometry(15,.12,1.6),PM(0xcfefff));lane.position.set(1.5,-1.68,0);g.add(lane);
+ for(let i=0;i<=28;i+=2){const m=FX.box(.03,.01,1.6,0x14161f);m.position.set(x0+i*K,-1.61,0);g.add(m)}
+ const puck=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.14,32),PM(0x16181f,{roughness:.4}));puck.position.set(x0,-1.55,0);g.add(puck);
+ const trail=FX.arrow(0xffd23f);g.add(trail);
+ let sf='ice',run=false,x=0,v=0;const res={};
+ function setSf(k){sf=k;lane.material.color.set(SF[k].c);lane.material.roughness=SF[k].r;lane.material.clearcoat=k==='ice'?1:0}
+ function hud(){ctx.hud(`<span class="hb">${T(SF[sf].n)}${S.age!=='k'?' · μ ≈ '+fN(SF[sf].mu):''}</span><span class="hb big">${fN(x,2)} m</span><span class="hb">${fN(v,2)} m/s</span>`);q('#frR').innerHTML=Object.keys(res).map(k=>`<tr><td>${T(SF[k].n)}</td><td>${fN(res[k],2)} m</td></tr>`).join('')}
+ const sg=FX.seg(Object.keys(SF).map(k=>[k,T(SF[k].n)]),sf,k=>{setSf(k);run=false;x=0;v=0;hud()});
+ const go=FX.btn(T(['Lancer le palet (3 m/s)','Launch the puck (3 m/s)']),'btn',()=>{x=0;v=3;run=true});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(sg,FX.row(go));const tb=el('table','cnt');tb.id='frR';lc.appendChild(tb);ui.appendChild(lc);const q=s=>ui.querySelector(s);
+ setSf('ice');hud();let dd=0;
+ return{update(dt){
+  if(ctx.demo){dd+=dt;if(!run&&dd>2&&v===0){const k=['wood','carpet','ice'][Math.floor(dd/7)%3];setSf(k);x=0;v=3;run=true}}
+  if(run){const a=SF[sf].mu*9.81;v=Math.max(0,v-a*dt);x+=v*dt;if(v===0){run=false;res[sf]=x;if(!ctx.demo)ctx.hit(sf)}hud()}
+  puck.position.x=x0+x*K;puck.rotation.y+=v*dt;trail.set(new V3(x0+x*K,-1.3,0),new V3(v*.3,0,0));
+  if(LAB.ctl&&!LAB.intro){const tx=Math.min(6,x0+x*K+1.5);LAB.ctl.target.x+=(tx-LAB.ctl.target.x)*.05}
+ },endDemo(){Object.keys(res).forEach(k=>delete res[k]);setSf('ice');run=false;x=0;v=0;hud()}};
+};
+
+/* ---- 4. lever ---- */
+LABS.lever=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,1.4,6.5);
+ const g=new THREE.Group();scene.add(g);
+ const piv=new THREE.Mesh(new THREE.ConeGeometry(.45,.9,4),PM(0x5b6aa8));piv.position.y=-1.25;piv.rotation.y=Math.PI/4;g.add(piv);
+ const beam=new THREE.Group();beam.position.y=-.78;g.add(beam);const plank=new THREE.Mesh(new THREE.BoxGeometry(4.6,.12,.8),PM(0xffffff,{map:WOODT(),roughness:.7}));beam.add(plank);
+ for(let i=-4;i<=4;i++){if(!i)continue;const mk=FX.box(.02,.01,.8,0x14161f);mk.position.set(i*.5,.065,0);beam.add(mk)}
+ const blocks=[];let mL=2,dL=2,mR=1,dR=2,ang=0;const W=[0x3ee08f,0xff8a3d];
+ function build(){blocks.forEach(b=>beam.remove(b));blocks.length=0;[[mL,-dL*.5,0],[mR,dR*.5,1]].forEach(([m,x,s])=>{for(let k=0;k<m;k++){const b=FX.box(.32,.3,.32,W[s]);b.position.set(x,.21+k*.31,0);beam.add(b);blocks.push(b)}})}
+ const tq=()=>mR*dR*.5-mL*dL*.5;
+ function hud(){const t=tq(),kid=S.age==='k';ctx.hud(`<span class="hb">${Math.abs(t)<1e-9?T(['Équilibre !','Balanced!']):t>0?T(['Penche à droite','Tilts right']):T(['Penche à gauche','Tilts left'])}</span>${kid?'':`<span class="hb">${T(['Moment gauche','Left moment'])} : ${fN(mL*9.81*dL*.5,1)} N·m</span><span class="hb">${T(['Moment droit','Right moment'])} : ${fN(mR*9.81*dR*.5,1)} N·m</span>`}`);
+  if(!ctx.demo&&Math.abs(t)<1e-9){if(mL===mR)ctx.hit('bal1');else ctx.hit('bal2');if(Math.max(mL,mR)===3&&Math.min(mL,mR)===1)ctx.hit('bal3')}}
+ const ch=()=>{build();hud()};
+ const rows=[stepper(T(['Masse gauche (kg)','Left mass (kg)']),()=>mL,v=>{mL=v;ch()},1,4),stepper(T(['Distance gauche (×0,5 m)','Left distance (×0.5 m)']),()=>dL,v=>{dL=v;ch()},1,4),stepper(T(['Masse droite (kg)','Right mass (kg)']),()=>mR,v=>{mR=v;ch()},1,4),stepper(T(['Distance droite (×0,5 m)','Right distance (×0.5 m)']),()=>dR,v=>{dR=v;ch()},1,4)];
+ ui.innerHTML='';const lc=el('div','lc');rows.forEach(r=>lc.appendChild(r));ui.appendChild(lc);
+ ch();let dd=0;
+ return{update(dt){
+  if(ctx.demo){dd+=dt;const st=[[2,2,1,2],[2,2,1,4],[3,1,1,3]][Math.floor(dd/4)%3];if(st[0]!==mL||st[1]!==dL||st[2]!==mR||st[3]!==dR){[mL,dL,mR,dR]=st;rows.forEach(r=>r.up());ch()}}
+  const tgt=Math.max(-.32,Math.min(.32,-tq()*.12));ang+=(tgt-ang)*(1-Math.exp(-dt*3));beam.rotation.z=ang},
+ endDemo(){mL=2;dL=2;mR=1;dR=2;rows.forEach(r=>r.up());ch()}};
+};
+
+/* ---- 5. float : Archimedes ---- */
+LABS.float=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,.8,6.4);
+ const g=new THREE.Group();scene.add(g);const TW=3.6,TH=2.6,BOT=-1.6,SURF=BOT+2.1;
+ const tank=new THREE.Mesh(new THREE.BoxGeometry(TW,TH,2),new THREE.MeshPhysicalMaterial({color:0xdff0ff,transparent:true,opacity:.12,roughness:.03,side:THREE.DoubleSide,depthWrite:false}));tank.position.y=BOT+TH/2;g.add(tank);
+ const wm=PM(0x3d8bff,{transparent:true,opacity:.45,roughness:.05});const water=new THREE.Mesh(new THREE.BoxGeometry(TW-.04,SURF-BOT,1.96),wm);water.position.y=(SURF+BOT)/2;g.add(water);
+ const OB={cork:{n:['Bouchon','Cork'],r:.24,c:0xc9a06a},wood:{n:['Bois','Wood'],r:.6,c:0xb5834a},ice:{n:['Glaçon','Ice cube'],r:.917,c:0xe6f7ff},egg:{n:['Œuf','Egg'],r:1.08,c:0xf3e3c6},pvc:{n:['Plastique PVC','PVC plastic'],r:1.38,c:0x7b5cff},steel:{n:['Acier','Steel'],r:7.85,c:0xc9ced8}};
+ const FL={fresh:{n:['Eau douce','Fresh water'],r:1,c:0x3d8bff},sea:{n:['Eau de mer','Seawater'],r:1.025,c:0x2f9fb0},dead:{n:['Mer Morte','Dead Sea'],r:1.24,c:0x5fc7c0},oil:{n:['Huile','Oil'],r:.92,c:0xd8b23a}};
+ let ob='wood',fl='fresh',mesh=null,y=0,v=0,act=false,settle=0;const S2=.5;
+ function mk(){if(mesh)g.remove(mesh);const o=OB[ob];mesh=ob==='egg'?new THREE.Mesh(sphG,PM(o.c,{roughness:.5})):new THREE.Mesh(new THREE.BoxGeometry(S2,S2,S2),PM(o.c,ob==='ice'?{transparent:true,opacity:.75,roughness:.05}:ob==='steel'?{metalness:1,roughness:.2}:{}));if(ob==='egg')mesh.scale.set(.25,.32,.25);g.add(mesh);y=SURF+1;v=0;mesh.position.y=y}
+ const sub=()=>Math.max(0,Math.min(1,(SURF-(y-S2/2))/S2));
+ function hud(){const o=OB[ob],f=FL[fl],fl2=o.r<f.r,kid=S.age==='k';ctx.hud(`<span class="hb">${T(o.n)}${kid?'':' · ρ = '+fN(o.r,3)+' g/cm³'}</span><span class="hb">${T(f.n)}${kid?'':' · ρ = '+fN(f.r,3)}</span>${act?'':`<span class="hb" style="color:${fl2?'var(--ok)':'var(--bad)'}">${fl2?T(['Il flotte !','It floats!']):T(['Il coule !','It sinks!'])}</span>`}${!act&&!kid&&fl2?`<span class="hb">${T(['Partie immergée','Submerged part'])} : ${fN(sub()*100,0)} %</span>`:''}`)}
+ const so=FX.seg(Object.keys(OB).map(k=>[k,T(OB[k].n)]),ob,k=>{ob=k;mk();act=false;hud()});
+ const sf=FX.seg(Object.keys(FL).map(k=>[k,T(FL[k].n)]),fl,k=>{fl=k;wm.color.set(FL[k].c);mk();act=false;hud()});
+ const go=FX.btn(T(['Plonger !','Drop in!']),'btn',()=>{mk();act=true;settle=0});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(el('b','',T(['Objet','Object'])),so,el('b','',T(['Liquide','Liquid'])),sf,FX.row(go));ui.appendChild(lc);
+ mk();hud();let dd=0;
+ return{update(dt,time){
+  if(ctx.demo){dd+=dt;if(!act&&dd>1.5){const seq=[['wood','fresh'],['steel','fresh'],['egg','fresh'],['egg','dead']];const [a,b]=seq[Math.floor(dd/5)%4];ob=a;fl=b;wm.color.set(FL[b].c);mk();act=true;settle=0}}
+  if(act){const o=OB[ob],f=FL[fl];const s=sub();let a=9.81*(f.r*s/o.r-1)-v*(s>0?3:0.2);v+=a*dt;y+=v*dt;if(y-S2/2<BOT){y=BOT+S2/2;v=0}
+   mesh.position.y=y;mesh.rotation.y+=dt*.3;if(Math.abs(v)<.02&&s>0){settle+=dt;if(settle>1.2){act=false;if(!ctx.demo){if(o.r<f.r){ctx.hit('float');if(ob==='egg')ctx.hit('egg');if(ob==='ice'&&fl==='fresh')ctx.hit('ice')}else ctx.hit('sink')}}}else settle=0;hud()}
+  else if(mesh&&y>SURF+.5)mesh.position.y=y+Math.sin(time*2)*.05;
+ },endDemo(){ob='wood';fl='fresh';wm.color.set(FL.fresh.c);mk();act=false;hud()}};
+};
+
+/* ---- 6. pressure : diver ---- */
+LABS.pressure=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,.2,7);
+ const g=new THREE.Group();scene.add(g);const TOPY=1.9,BOTY=-1.7,MAXD=60;const yOf=d=>TOPY-d/MAXD*(TOPY-BOTY);
+ const wt=FX.tex((x,w,h)=>{const gr=x.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3ab0e8');gr.addColorStop(1,'#071a4a');x.fillStyle=gr;x.fillRect(0,0,w,h)},8,256);
+ const col=new THREE.Mesh(new THREE.BoxGeometry(4,TOPY-BOTY,1.6),new THREE.MeshStandardMaterial({map:wt,transparent:true,opacity:.75}));col.position.y=(TOPY+BOTY)/2;g.add(col);
+ for(let d=0;d<=60;d+=10){const l=FX.box(4.05,.015,1.65,0xcfe8ff);l.position.y=yOf(d);g.add(l)}
+ const diver=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.45,6,12),PM(0x1d2340));body.rotation.z=Math.PI/2;diver.add(body);const tank=new THREE.Mesh(new THREE.CapsuleGeometry(.07,.25,4,8),PM(0xffd23f));tank.rotation.z=Math.PI/2;tank.position.y=.14;diver.add(tank);const hd=new THREE.Mesh(sphG,PM(0xe9b894));hd.scale.setScalar(.13);hd.position.x=.38;diver.add(hd);const msk=new THREE.Mesh(sphG,PM(0x5fe1ff,{transparent:true,opacity:.6}));msk.scale.set(.06,.08,.1);msk.position.set(.5,.02,0);diver.add(msk);
+ for(const s of[-1,1]){const f=FX.box(.25,.02,.12,0x3ee08f);f.position.set(-.48,s*.05,0);diver.add(f)}g.add(diver);
+ const bal=new THREE.Mesh(sphG,PM(0xff4d5a,{roughness:.25}));g.add(bal);const str=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.5,6),PM(0xffffff));g.add(str);
+ let d=0,maxd=0;const p=x=>1.013+x*.10055;
+ const sd=FX.slider(T(['Profondeur','Depth']),0,MAXD,1,0,'m',v=>{d=v});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(sd,el('p','',`<small style="color:var(--mut);font-weight:700">${T(['Ballon : 4 L gonflé en surface (1 bar).','Balloon: 4 L filled at the surface (1 bar).'])}</small>`));ui.appendChild(lc);
+ let dd=0;
+ return{update(dt,time){
+  if(ctx.demo){dd+=dt;d=Math.round(30-30*Math.cos(dd*.35));sd.set(d)}
+  const P=p(d),V=4*1.013/P;const y=yOf(d)-.2;diver.position.set(-.3+Math.sin(time)*.05,y,0);const r=.32*Math.cbrt(V/4);bal.scale.setScalar(r);bal.position.set(.1,y+.45+r,0);str.position.set(.1,y+.35,0);
+  ctx.hud(`<span class="hb big">${fN(d,0)} m</span><span class="hb">${T(['Pression','Pressure'])} : ${fN(P,2)} bar</span><span class="hb">${T(['Ballon','Balloon'])} : ${fN(V,2)} L</span>`);
+  if(!ctx.demo){maxd=Math.max(maxd,d);if(d>=10)ctx.hit('d10');if(P>=4)ctx.hit('p4');if(maxd>=10&&d===0)ctx.hit('up')}
+ },endDemo(){d=0;maxd=0;sd.set(0)}};
+};
+
+/* ---- 7. kin : car, v(t) graph ---- */
+LABS.kin=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(2.5,1.2,6);
+ const g=new THREE.Group();scene.add(g);
+ const rt=FX.tex((x,w,h)=>{x.fillStyle='#2b2f3d';x.fillRect(0,0,w,h);x.fillStyle='#f5f5f5';x.fillRect(0,h/2-4,w/2,8);x.fillStyle='#ffd23f';x.fillRect(0,4,w,6);x.fillRect(0,h-10,w,6)},256,128);rt.repeat.set(4,1);
+ const road=new THREE.Mesh(new THREE.PlaneGeometry(24,3),new THREE.MeshStandardMaterial({map:rt,roughness:.9}));road.rotation.x=-Math.PI/2;road.position.y=-1.64;g.add(road);
+ const car=new THREE.Group();const bd=FX.box(1.6,.35,.8,0xff4d5a,{metalness:.3});bd.position.y=.3;car.add(bd);const cb=FX.box(.8,.3,.7,0x9fd8ff,{transparent:true,opacity:.8});cb.position.set(-.1,.6,0);car.add(cb);
+ const wh=[];for(const sx of[-.5,.5])for(const sz of[-.4,.4]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.12,20),PM(0x14161f));w.rotation.x=Math.PI/2;w.position.set(sx,.18,sz);car.add(w);wh.push(w)}
+ car.position.y=-1.64;g.add(car);
+ let a=0,v=0,x=0,t=0,cT=0,mx=0;const hist=[];
+ const sa=FX.slider(T(['Accélération','Acceleration']),-3,3,.5,0,'m/s²',val=>{a=val});
+ const cv=document.createElement('canvas');cv.width=600;cv.height=220;cv.style.cssText='width:100%;height:auto;border-radius:12px;background:#0b1230';
+ const rs=FX.btn(T(['Recommencer','Restart']),'tog',()=>{a=0;sa.set(0);v=0;x=0;t=0;hist.length=0;mx=0});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(sa,cv,FX.row(rs));ui.appendChild(lc);const c2=cv.getContext('2d');
+ function plot(){const W=600,H=220;c2.clearRect(0,0,W,H);c2.strokeStyle='#ffffff22';c2.lineWidth=1;for(let i=0;i<=4;i++){c2.beginPath();c2.moveTo(40,10+i*45);c2.lineTo(W-10,10+i*45);c2.stroke()}c2.fillStyle='#a3aed0';c2.font='20px Nunito,sans-serif';c2.fillText('v (m/s)',44,28);c2.fillText('20',8,20);c2.fillText('0',18,195);c2.fillText('t',W-24,212);
+  const t0=Math.max(0,t-20);c2.strokeStyle='#19d3c5';c2.lineWidth=4;c2.beginPath();hist.forEach(([tt,vv],i)=>{const px=40+(tt-t0)/20*(W-50),py=190-vv/20*180;i?c2.lineTo(px,py):c2.moveTo(px,py)});c2.stroke()}
+ let dd=0;
+ return{update(dt){
+  if(ctx.demo){dd+=dt;const ph=dd%14;const na=ph<5?2:ph<9?0:-2.5;if(na!==a){a=na;sa.set(a)}}
+  v=Math.max(0,Math.min(30,v+a*dt));x+=v*dt;t+=dt;mx=Math.max(mx,v);hist.push([t,v]);while(hist.length&&hist[0][0]<t-20)hist.shift();
+  rt.offset.x=(x/6)%1;wh.forEach(w=>{w.rotation.set(Math.PI/2,0,0);w.rotateY(-x/.18)});car.position.x=Math.sin(t*20)*v*.0008;
+  plot();
+  ctx.hud(`<span class="hb big">${fN(v,1)} m/s</span><span class="hb">${fN(v*3.6,0)} km/h</span><span class="hb">a = ${fN(a,1)} m/s²</span><span class="hb">${T(['Distance','Distance'])} : ${fN(x,0)} m</span>`);
+  if(!ctx.demo){if(v>=10)ctx.hit('v10');if(a===0&&v>5){cT+=dt;if(cT>3)ctx.hit('const')}else cT=0;if(mx>5&&v===0)ctx.hit('stop')}
+ },endDemo(){a=0;sa.set(0);v=0;x=0;t=0;hist.length=0;mx=0;cT=0}};
+};
+
+/* ---- 8. inertia : puck in space ---- */
+LABS.inertia=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,3,6.5);
+ const g=new THREE.Group();scene.add(g);
+ const gt=FX.tex((x,w,h)=>{x.fillStyle='#0b1230';x.fillRect(0,0,w,h);x.strokeStyle='#5b7bd6';x.lineWidth=2;for(let i=0;i<=w;i+=32){x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(w,i);x.stroke()}},256,256);gt.repeat.set(5,1.2);
+ const ct=FX.tex((x,w,h)=>{x.fillStyle='#7a2433';x.fillRect(0,0,w,h);for(let i=0;i<3000;i++){x.fillStyle=Math.random()<.5?'#8f2d3e':'#651d2a';x.fillRect(Math.random()*w,Math.random()*h,2,2)}},256,256);ct.repeat.set(5,1.2);
+ const flr=new THREE.Mesh(new THREE.PlaneGeometry(12,3),new THREE.MeshStandardMaterial({map:gt,roughness:.8}));flr.rotation.x=-Math.PI/2;flr.position.y=-1.64;g.add(flr);
+ const puck=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.16,40),PM(0x19d3c5,{emissive:0x0a5550,emissiveIntensity:.3}));puck.position.y=-1.55;g.add(puck);const av=FX.arrow(0xffd23f);g.add(av);
+ let env='space',v=0,x=0,stT=0,moved=false,kT=0;
+ const sg=FX.seg([['space',T(['Espace : aucun frottement','Space: no friction'])],['carpet',T(['Tapis : frottements','Carpet: friction'])]],env,k=>{env=k;flr.material.map=k==='space'?gt:ct;flr.material.needsUpdate=true;v=0;x=0;moved=false});
+ const kl=FX.btn(T(['← Pichenette','← Flick']),'tog',()=>{v-=1;moved=true;kT=0}),kr=FX.btn(T(['Pichenette →','Flick →']),'tog',()=>{v+=1;moved=true;kT=0});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(sg,FX.row(kl,kr),el('p','',`<small style="color:var(--mut);font-weight:700">${T(['Chaque pichenette est une force brève qui change la vitesse de 1 m/s.','Each flick is a brief force that changes the speed by 1 m/s.'])}</small>`));ui.appendChild(lc);
+ let dd=0;
+ return{update(dt){
+  if(ctx.demo){dd+=dt;if(dd>2&&v===0&&!moved){v=1.5;moved=true}}
+  if(env==='carpet'&&v!==0){const s=Math.sign(v);v-=s*2.5*dt;if(Math.sign(v)!==s){v=0;if(moved&&!ctx.demo)ctx.hit('fric')}}
+  x+=v*dt;if(x>5.5)x-=11;if(x<-5.5)x+=11;puck.position.x=x;puck.rotation.y+=v*dt;av.set(new V3(x,-1.2,0),new V3(v*.5,0,0));
+  if(!ctx.demo&&env==='space'){if(v!==0){kT+=dt;if(kT>3)ctx.hit('kick')}if(moved&&v===0){stT+=dt;if(stT>.5)ctx.hit('stop')}else stT=0}
+  ctx.hud(`<span class="hb big">${fN(v,1)} m/s</span><span class="hb">${v===0?T(['Immobile','Still']):env==='space'?T(['Aucune force : vitesse constante','No force: constant speed']):T(['Le frottement freine','Friction slows it'])}</span>`)
+ },endDemo(){v=0;x=0;moved=false}};
+};
+
+/* ---- 9. fma ---- */
+LABS.fma=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,1.5,7);
+ const g=new THREE.Group();scene.add(g);const tr=FX.box(10.5,.08,1,0x5b6aa8,{metalness:.5});tr.position.y=-1.66;g.add(tr);
+ const cart=new THREE.Group();const cb=FX.box(.9,.25,.7,0x3d8bff,{metalness:.3});cb.position.y=.25;cart.add(cb);for(const sx of[-.3,.3])for(const sz of[-.3,.3]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.08,16),PM(0x14161f));w.rotation.x=Math.PI/2;w.position.set(sx,.1,sz);cart.add(w)}
+ const stack=new THREE.Group();cart.add(stack);cart.position.set(-4.5,-1.62,0);g.add(cart);const af=FX.arrow(0xff8a3d);g.add(af);
+ let m=2,F=4,run=false,x=0,v=0,t=0;const runs=[];
+ function st(){while(stack.children.length)stack.remove(stack.children[0]);for(let k=0;k<m;k++){const b=FX.box(.32,.16,.32,0xc9ced8,{metalness:.9,roughness:.25});b.position.set(0,.46+k*.17,0);stack.add(b)}}
+ const rm=stepper(T(['Masse (kg)','Mass (kg)']),()=>m,v=>{m=v;st()},1,5);const sf=FX.slider(T(['Force','Force']),0,20,1,4,'N',val=>{F=val});
+ const go=FX.btn(T(['Lancer','Launch']),'btn',()=>{x=0;v=0;t=0;run=true});
+ const tb=el('table','cnt');
+ ui.innerHTML='';const lc=el('div','lc');lc.append(rm,sf,FX.row(go),tb);ui.appendChild(lc);
+ function tbl(){tb.innerHTML=`<tr><th>m</th><th>F</th><th>a</th></tr>`+runs.slice(-5).map(r=>`<tr><td>${r.m} kg</td><td>${r.F} N</td><td>${fN(r.a,2)} m/s²</td></tr>`).join('')}
+ st();tbl();let dd=0;
+ return{update(dt){
+  if(ctx.demo){dd+=dt;if(!run&&dd>2&&x===0){run=true}}
+  if(run){const a=F/m;v+=a*dt;x+=v*dt;t+=dt;if(x>=9||F===0&&t>2){run=false;const am=F/m;runs.push({m,F,a:am});tbl();if(!ctx.demo){ctx.hit('run');if(Math.abs(am-2)<1e-9)ctx.hit('a2');const p=runs[runs.length-2];if(p&&p.F===F&&m===2*p.m&&F>0)ctx.hit('half')}}}
+  cart.position.x=-4.5+Math.min(x,9);af.set(new V3(cart.position.x-.45-F/10,-1.35,0),new V3(F/10,0,0));
+  ctx.hud(`<span class="hb">F = ${F} N</span><span class="hb">m = ${m} kg</span><span class="hb big">a = ${fN(F/m,2)} m/s²</span>${run?`<span class="hb">v = ${fN(v,1)} m/s</span>`:''}`)
+ },endDemo(){run=false;x=0;v=0;runs.length=0;tbl()}};
+};
+
+/* ---- 10. rocket ---- */
+LABS.rocket=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(4,1,7);
+ const g=new THREE.Group();scene.add(g);const pad=FX.box(2.4,.3,2.4,0x5b6aa8,{metalness:.6});pad.position.y=-1.55;g.add(pad);
+ const tower=FX.box(.25,4,.25,0xff8a3d,{metalness:.5});tower.position.set(-1,.3,0);g.add(tower);
+ const rk=new THREE.Group();const body=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,2,32),PM(0xf3f5fb));body.position.y=1;rk.add(body);const nose=new THREE.Mesh(new THREE.ConeGeometry(.3,.7,32),PM(0xff4d5a));nose.position.y=2.35;rk.add(nose);
+ for(let k=0;k<4;k++){const f=FX.box(.04,.5,.4,0xff4d5a);const a=k*Math.PI/2;f.position.set(Math.cos(a)*.32,.25,Math.sin(a)*.32);f.rotation.y=-a;rk.add(f)}
+ const noz=new THREE.Mesh(new THREE.CylinderGeometry(.15,.24,.25,20),PM(0x30364a,{metalness:.8}));noz.position.y=-.12;rk.add(noz);
+ const flame=new THREE.Mesh(new THREE.ConeGeometry(.22,1.1,20,1,true),new THREE.MeshBasicMaterial({color:0xffb347,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));flame.rotation.x=Math.PI;flame.position.y=-.8;rk.add(flame);
+ rk.position.y=-1.4;g.add(rk);
+ const PN=120,pg=new THREE.BufferGeometry(),pp=new Float32Array(PN*3),PV=[];pg.setAttribute('position',new THREE.BufferAttribute(pp,3));const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:0xffc87a,size:.12,transparent:true,opacity:.8,depthWrite:false}));pts.frustumCulled=false;g.add(pts);for(let i=0;i<PN;i++)PV.push({p:new V3(0,-99,0),v:new V3(),t:9});
+ const M=1000,G=9.81;let Th=12,on=false,h=0,v=0,bt=0;
+ const st=FX.slider(T(['Poussée du moteur','Engine thrust']),0,25,1,12,'kN',val=>{Th=val});
+ const ig=FX.btn(T(['Allumer / éteindre le moteur','Engine on / off']),'btn',()=>{on=!on;bt=0});const rs=FX.btn(T(['Retour au pas de tir','Back to the pad']),'tog',()=>{on=false;h=0;v=0});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(st,FX.row(ig,rs),el('p','',`<small style="color:var(--mut);font-weight:700">${T(['Masse : 1 000 kg · poids ≈ 9,8 kN','Mass: 1,000 kg · weight ≈ 9.8 kN'])}</small>`));ui.appendChild(lc);
+ let dd=0,camY=0;
+ return{update(dt,time){
+  if(ctx.demo){dd+=dt;if(dd>2.5&&!on&&h===0){Th=18;st.set(18);on=true}if(h>150){on=false}}
+  const T0=on?Th*1000:0;let a=(T0-M*G)/M;if(h<=0&&a<0){a=0;v=Math.max(0,v)}v+=a*dt;h=Math.max(0,h+v*dt);if(h===0&&v<0)v=0;
+  if(on){bt+=dt;if(Th*1000<M*G&&bt>1.5&&!ctx.demo)ctx.hit('stay')}
+  if(!ctx.demo){if(h>5)ctx.hit('lift');if(h>=100)ctx.hit('h100')}
+  const yv=-1.4+h*.05;rk.position.y=yv;flame.visible=on;flame.scale.set(1,.6+Th/25+Math.random()*.2,1);
+  PV.forEach((q,i)=>{q.t+=dt;if(on&&q.t>.6&&Math.random()<.4){q.t=0;q.p.set((Math.random()-.5)*.2,yv-.3,(Math.random()-.5)*.2);q.v.set((Math.random()-.5)*1.5,-4-Math.random()*2,(Math.random()-.5)*1.5)}q.p.addScaledVector(q.v,dt);if(q.p.y<-1.4){q.v.y=0;q.v.x*=1.05;q.v.z*=1.05;q.p.y=-1.4}pp[i*3]=q.p.x;pp[i*3+1]=q.t<.6?q.p.y:-99;pp[i*3+2]=q.p.z});pg.attributes.position.needsUpdate=true;
+  const ty=Math.max(0,yv+1);const dy=ty-camY;camY=ty;cam.position.y+=dy;if(LAB.ctl)LAB.ctl.target.y+=dy;
+  ctx.hud(`<span class="hb big">${fN(h,0)} m</span><span class="hb">${T(['Poussée','Thrust'])} : ${Th} kN ${on?'🔥':''}</span><span class="hb">${T(['Poids','Weight'])} : 9,8 kN</span><span class="hb">a = ${fN(on||h>0?(T0-M*G)/M:0,1)} m/s²</span>${on&&Th*1000<M*G?`<span class="hb">${T(['Poussée < poids : pas de décollage','Thrust < weight: no lift-off'])}</span>`:''}`)
+ },endDemo(){on=false;h=0;v=0;Th=12;st.set(12)}};
+};
+
+/* ---- 11. coaster : energy ---- */
+LABS.coaster=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,1.6,9.5);
+ const g=new THREE.Group();scene.add(g);const Y0=-1.6,SC=.55;let H0=3.2,curve,pts,len,cum,track=null,fric=false,run=false,s=0,v=0,Eth=0,back=false,ymin=0;
+ const cart=new THREE.Group();const cb=FX.box(.5,.25,.45,0xff4d5a,{metalness:.3});cb.position.y=.2;cart.add(cb);const seat=FX.box(.12,.2,.4,0x14161f);seat.position.set(-.15,.38,0);cart.add(seat);g.add(cart);
+ function build(){if(track)g.remove(track);track=new THREE.Group();const P=[[-6.5,H0],[-5.2,H0*.9],[-3.6,0],[-1.6,2.6],[.3,.3],[2.2,1.9],[4,.15],[6.5,.15]];curve=new THREE.CatmullRomCurve3(P.map(([x,y])=>new V3(x,Y0+y*SC,0)),false,'catmullrom',.5);
+  pts=curve.getSpacedPoints(600);cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+pts[i].distanceTo(pts[i-1]));len=cum.at(-1);ymin=Math.min(...pts.map(p=>p.y));
+  for(const z of[-.2,.2]){const c2=new THREE.CatmullRomCurve3(pts.map(p=>new V3(p.x,p.y,z)));track.add(new THREE.Mesh(new THREE.TubeGeometry(c2,300,.035,6),PM(0xc9ced8,{metalness:.9,roughness:.2})))}
+  for(let i=0;i<pts.length;i+=30){const p=pts[i];if(p.y-Y0<.05)continue;const sp=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,p.y-Y0,6),PM(0x5b6aa8));sp.position.set(p.x,(p.y+Y0)/2,0);track.add(sp)}g.add(track)}
+ function at(sv){sv=Math.max(0,Math.min(len,sv));let lo=0,hi=cum.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(cum[m]<sv)lo=m;else hi=m}const f=(sv-cum[lo])/(cum[hi]-cum[lo]||1);return{p:pts[lo].clone().lerp(pts[hi],f),d:pts[hi].clone().sub(pts[lo]).normalize()}}
+ const m=500;let s0=.05;function reset(){run=false;let bi=0;for(let i=0;i<pts.length*.15;i++)if(pts[i].y>pts[bi].y)bi=i;s0=cum[bi]+.02;s=s0;v=0;back=false;place()}function place(){const q=at(s);cart.position.copy(q.p);cart.rotation.z=Math.atan2(q.d.y,q.d.x)}
+ const sh=FX.slider(T(['Hauteur de départ','Starting height']),1.5,4.5,.1,H0,'m',val=>{H0=val;build();reset()});
+ const sfr=FX.seg([[false,T(['Sans frottements','No friction'])],[true,T(['Avec frottements','With friction'])]],fric,v2=>{fric=v2;reset()});
+ const go=FX.btn(T(['Lâcher le wagon','Release the cart']),'btn',()=>{reset();run=true;v=.3});
+ const bars=el('div','');ui.innerHTML='';const lc=el('div','lc');lc.append(sh,sfr,FX.row(go),bars);ui.appendChild(lc);
+ const E0=()=>m*9.81*((at(s0).p.y-ymin)/SC);
+ build();reset();let dd=0,endT=0;
+ return{update(dt){
+  if(ctx.demo){dd+=dt;if(!run&&dd>2&&v===0){run=true;v=.3}}
+  if(run){const sub=4;for(let k=0;k<sub;k++){const h=dt/sub;const q=at(s);const sin=q.d.y;let a=-9.81*sin;if(fric&&Math.abs(v)>1e-3){a-=(.04*9.81+.01*v*v)*Math.sign(v)}const nv=v+a*h;if(v>0&&nv<0&&s>len*.3)back=true;v=nv;s+=v*h*SC}
+   if(s>=len-.05){s=len-.05;run=false;if(!ctx.demo){ctx.hit('finish');if(fric)ctx.hit('fric')}}
+   if(s<=0){s=0;v=Math.abs(v)*.3}
+   if(back&&!ctx.demo){ctx.hit('back')}
+   if(Math.abs(v)<.05&&run){endT+=dt;if(endT>2.5){run=false;if(fric&&!ctx.demo)ctx.hit('fric')}}else endT=0;place()}
+  const y=(cart.position.y-ymin)/SC,Ep=m*9.81*y,Ek=.5*m*v*v,Et=E0();const w=x=>Math.max(0,Math.min(100,x/Et*100));
+  bars.innerHTML=[[T(['Énergie de hauteur (Ep)','Height energy (Ep)']),Ep,'#5b8cff'],[T(['Énergie de mouvement (Ec)','Motion energy (Ek)']),Ek,'#3ee08f'],[T(['Chaleur (frottements)','Heat (friction)']),fric?Math.max(0,Et-Ep-Ek):0,'#ff8a3d']].map(([n,e,c])=>`<div style="margin:6px 0"><div class="lr" style="justify-content:space-between;font-weight:800;font-size:14px"><span>${n}</span><span>${S.age==='l'?fN(e/1000,1)+' kJ':''}</span></div><div style="height:14px;border-radius:7px;background:#ffffff14"><div style="height:100%;width:${w(e)}%;background:${c};border-radius:7px"></div></div></div>`).join('');
+  ctx.hud(`<span class="hb big">${fN(Math.abs(v),1)} m/s</span><span class="hb">${T(['Hauteur','Height'])} : ${fN(y,2)} m</span>${back?`<span class="hb">${T(['Demi-tour !','It rolls back!'])}</span>`:''}`)
+ },endDemo(){reset()}};
+};
+
+/* ---- 12. projectile ---- */
+LABS.projectile=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,1.6,8.5);
+ const g=new THREE.Group();scene.add(g);const K=.15,X0=-4.4,Y0=-1.6,G2=9.81;
+ const gr=FX.box(10,.08,2,0x3a6b3a,{roughness:.9,clearcoat:0});gr.position.y=Y0-.04;g.add(gr);
+ const can=new THREE.Group();const brl=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,.7,20),PM(0x30364a,{metalness:.8}));brl.position.y=.35;can.add(brl);can.position.set(X0,Y0+.15,0);g.add(can);const whl=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.1,20),PM(0x6b4423));whl.rotation.x=Math.PI/2;whl.position.set(X0,Y0+.15,.15);g.add(whl);
+ const tgt=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.06,32),PM(0xff4d5a));g.add(tgt);const tg2=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.07,32),PM(0xffffff));g.add(tg2);
+ const ball=new THREE.Mesh(sphG,PM(0x14161f,{metalness:.6}));ball.scale.setScalar(.08);g.add(ball);
+ let ang=45,v0=15,RT=25,fly=null;const shots=[],lines=[];
+ function newT(){RT=Math.round(15+Math.random()*20);tgt.position.set(X0+RT*K,Y0+.03,0);tg2.position.copy(tgt.position)}
+ const sa=FX.slider(T(['Angle','Angle']),5,85,1,ang,'°',v=>{ang=v}),sv=FX.slider(T(['Vitesse','Speed']),5,25,.5,v0,'m/s',v=>{v0=v});
+ const fire=FX.btn(T(['Feu !','Fire!']),'btn',()=>{fly={t:0,a:ang*Math.PI/180,v:v0,pts:[]};const L=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffd23f,transparent:true,opacity:.9}));g.add(L);lines.push(L);if(lines.length>4)g.remove(lines.shift());lines.forEach((l,i)=>l.material.opacity=.25+.75*(i+1)/lines.length);fly.L=L});
+ const nt=FX.btn(T(['Nouvelle cible','New target']),'tog',()=>newT());
+ ui.innerHTML='';const lc=el('div','lc');lc.append(sa,sv,FX.row(fire,nt));ui.appendChild(lc);
+ newT();let dd=0,last='';
+ return{update(dt){
+  if(ctx.demo){dd+=dt;if(!fly&&dd>2){ang=[30,45,60][Math.floor(dd/4)%3];sa.set(ang);v0=15;sv.set(15);fire.onclick()}}
+  can.rotation.z=-(Math.PI/2-ang*Math.PI/180);
+  if(fly){fly.t+=dt;const c=Math.cos(fly.a),s=Math.sin(fly.a);const x=fly.v*c*fly.t,y=fly.v*s*fly.t-.5*G2*fly.t*fly.t;ball.position.set(X0+x*K,Y0+.15+Math.max(0,y)*K,0);fly.pts.push(ball.position.clone());fly.L.geometry.setFromPoints(fly.pts);
+   if(y<0&&fly.t>.05){const R=fly.v*fly.v*Math.sin(2*fly.a)/G2,Hm=(fly.v*s)**2/(2*G2),tf=2*fly.v*s/G2;last=`<span class="hb">${T(['Portée','Range'])} : ${fN(R,1)} m</span><span class="hb">${T(['Hauteur max','Max height'])} : ${fN(Hm,1)} m</span><span class="hb">${T(['Vol','Flight'])} : ${fN(tf,2)} s</span>`;
+    if(!ctx.demo){if(Math.abs(R-RT)<.8){ctx.hit('hit');toast(T(['🎯 Dans le mille !','🎯 Bullseye!']));newT()}const deg=Math.round(fly.a*180/Math.PI);if(deg===45)ctx.hit('a45');const p=shots.at(-1);if(p&&p.v===fly.v&&p.deg+deg===90&&deg!==45)ctx.hit('comp');shots.push({v:fly.v,deg})}fly=null}}
+  ctx.hud(`<span class="hb">${T(['Cible à','Target at'])} ${RT} m</span>${last}`)
+ },endDemo(){fly=null;lines.forEach(l=>g.remove(l));lines.length=0;last='';shots.length=0;ang=45;sa.set(45)}};
+};
+
+/* ---- 13. circular ---- */
+LABS.circular=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,5.5,5);
+ const g=new THREE.Group();scene.add(g);const Y=-.8,m=.5;
+ const post=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1.6,12),PM(0x5b6aa8,{metalness:.6}));post.position.y=Y-.8;g.add(post);
+ const ball=new THREE.Mesh(sphG,PM(0xff4d5a));ball.scale.setScalar(.14);g.add(ball);
+ const sg=new THREE.BufferGeometry();const str=new THREE.Line(sg,new THREE.LineBasicMaterial({color:0xffffff}));g.add(str);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.008,6,96),new THREE.MeshBasicMaterial({color:0x7fa8ff,transparent:true,opacity:.4}));ring.rotation.x=Math.PI/2;ring.position.y=Y;g.add(ring);
+ const aF=FX.arrow(0xff8a3d),aV=FX.arrow(0x3ee08f);g.add(aF,aV);
+ let r=1,v=3,th=0,cut=false,cp=null,cv=null,ct=0,prev=null;
+ const F=()=>m*v*v/r;
+ const sr=FX.slider(T(['Rayon','Radius']),.5,2,.25,r,'m',x=>{r=x;prev=null}),sv=FX.slider(T(['Vitesse','Speed']),1,6,.5,v,'m/s',x=>{if(prev&&prev.r===r&&Math.abs(x-2*prev.v)<1e-9&&!ctx.demo)ctx.hit('quad');prev={v:x,r};v=x});
+ const bc=FX.btn(T(['Couper la ficelle','Cut the string']),'btn',()=>{if(cut)return;cut=true;ct=0;cp=ball.position.clone();cv=new V3(-Math.sin(th),0,Math.cos(th)).multiplyScalar(v);if(!ctx.demo)ctx.hit('cut')});
+ const br=FX.btn(T(['Rattacher','Reattach']),'tog',()=>{cut=false});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(sr,sv,FX.row(bc,br),el('p','',`<small style="color:var(--mut);font-weight:700">${T(['Masse de la balle : 0,5 kg. Flèche orange : force de la ficelle. Flèche verte : vitesse.','Ball mass: 0.5 kg. Orange arrow: string force. Green arrow: velocity.'])}</small>`));ui.appendChild(lc);prev={v,r};
+ let dd=0;
+ return{update(dt){
+  if(ctx.demo){dd+=dt;if(!cut&&dd>6){cut=true;ct=0;cp=ball.position.clone();cv=new V3(-Math.sin(th),0,Math.cos(th)).multiplyScalar(v)}}
+  ring.scale.setScalar(r);
+  if(!cut){th+=v/r*dt;ball.position.set(Math.cos(th)*r,Y,Math.sin(th)*r);sg.setFromPoints([new V3(0,Y,0),ball.position]);str.visible=true;
+   aF.set(ball.position.clone().add(new V3(0,.2,0)),new V3(-Math.cos(th),0,-Math.sin(th)).multiplyScalar(Math.min(1.5,F()/15)));aV.set(ball.position.clone().add(new V3(0,.2,0)),new V3(-Math.sin(th),0,Math.cos(th)).multiplyScalar(v*.2));
+   if(F()>=20&&!ctx.demo)ctx.hit('F20')}
+  else{ct+=dt;cp.addScaledVector(cv,dt);ball.position.copy(cp);str.visible=false;aF.visible=false;aV.set(cp.clone().add(new V3(0,.2,0)),cv.clone().multiplyScalar(.2));if(ct>2.5){cut=false;if(ctx.demo)dd=0}}
+  ctx.hud(`<span class="hb big">F = ${fN(F(),1)} N</span><span class="hb">v = ${fN(v,1)} m/s · r = ${fN(r,2)} m</span><span class="hb">a = v²/r = ${fN(v*v/r,1)} m/s²</span>${cut?`<span class="hb">${T(['Plus de force : mouvement rectiligne','No force: straight-line motion'])}</span>`:''}`)
+ },endDemo(){cut=false;r=1;v=3;sr.set(1);sv.set(3);prev={v,r}}};
+};
+
+/* ---- 14. collide ---- */
+LABS.collide=ctx=>{const{scene,cam,ui}=ctx;cam.position.set(0,1.6,7.5);
+ const g=new THREE.Group();scene.add(g);const tr=FX.box(11,.08,1,0x5b6aa8,{metalness:.5});tr.position.y=-1.66;g.add(tr);const Wd=.7;
+ function mkCart(col){const c=new THREE.Group();const b=FX.box(Wd,.35,.6,col,{metalness:.3});b.position.y=.27;c.add(b);c.position.y=-1.62;g.add(c);c.st=new THREE.Group();c.add(c.st);return c}
+ const c1=mkCart(0x3d8bff),c2=mkCart(0xff8a3d);
+ let m1=2,m2=2,u1=2,u2=0,mode='el',run=false,x1=-3,x2=3,v1=0,v2=0,hit=false,pb=0,eb=0;
+ function stk(c,m){while(c.st.children.length)c.st.remove(c.st.children[0]);for(let k=0;k<m;k++){const b=FX.box(.26,.13,.26,0xc9ced8,{metalness:.9,roughness:.25});b.position.y=.52+k*.14;c.st.add(b)}}
+ function reset(){run=false;x1=-3;x2=3;v1=0;v2=0;hit=false;stk(c1,m1);stk(c2,m2);c1.position.x=x1;c2.position.x=x2}
+ const r1=stepper(T(['Masse 1 (kg)','Mass 1 (kg)']),()=>m1,v=>{m1=v;reset()},1,4),r2=stepper(T(['Masse 2 (kg)','Mass 2 (kg)']),()=>m2,v=>{m2=v;reset()},1,4);
+ const s1=FX.slider(T(['Vitesse chariot 1','Cart 1 speed']),0,4,.5,u1,'m/s',v=>{u1=v}),s2=FX.slider(T(['Vitesse chariot 2','Cart 2 speed']),-4,0,.5,u2,'m/s',v=>{u2=v});
+ const sm=FX.seg([['el',T(['Choc élastique','Elastic'])],['in',T(['Choc mou (accrochés)','Inelastic (stuck)'])]],mode,v=>{mode=v;reset()});
+ const go=FX.btn(T(['Lancer','Launch']),'btn',()=>{reset();v1=u1;v2=u2;run=true;pb=m1*u1+m2*u2;eb=.5*m1*u1*u1+.5*m2*u2*u2});
+ ui.innerHTML='';const lc=el('div','lc');lc.append(r1,r2,s1,s2,sm,FX.row(go));ui.appendChild(lc);
+ reset();let dd=0;
+ return{update(dt){
+  if(ctx.demo){dd+=dt;if(!run&&dd>2){v1=2;v2=0;run=true;pb=m1*2;eb=.5*m1*4}}
+  if(run){x1+=v1*dt;x2+=v2*dt;if(!hit&&x2-x1<=Wd){hit=true;x1=x2-Wd;if(mode==='el'){const a=((m1-m2)*v1+2*m2*v2)/(m1+m2),b=((m2-m1)*v2+2*m1*v1)/(m1+m2);v1=a;v2=b}else{const w=(m1*v1+m2*v2)/(m1+m2);v1=v2=w}tick();
+    if(!ctx.demo){ctx.hit(mode);if(mode==='el'&&Math.abs(v1)<1e-9)ctx.hit('rest')}}
+   if(mode==='in'&&hit)x1=x2-Wd;if(x1<-5.2||x2>5.2||x1>5.2||x2<-5.2||(Math.abs(v1)<1e-9&&Math.abs(v2)<1e-9))run=false}
+  c1.position.x=x1;c2.position.x=x2;
+  const pa=m1*v1+m2*v2,ea=.5*m1*v1*v1+.5*m2*v2*v2;
+  ctx.hud(`<span class="hb">v₁ = ${fN(v1,2)} · v₂ = ${fN(v2,2)} m/s</span><span class="hb">p ${T(['avant','before'])} : ${fN(pb,2)} → ${T(['après','after'])} : ${fN(hit?pa:pb,2)} kg·m/s</span><span class="hb">Ec : ${fN(eb,2)} → ${fN(hit?ea:eb,2)} J</span>`)
+ },endDemo(){reset()}};
+};
+
+function guideLabels(){$('gdMore').textContent=T(['Un autre conseil','Another tip']);$('gdBye').textContent=T(['Merci, à plus !','Thanks, see you!']);$('gdBtn').setAttribute('aria-label',T(['Réveiller le guide','Wake the guide']))}
 /* ================= MISSION FLOW ================= */
 function wipe(){const w=$('wipe');w.classList.remove('go');void w.offsetWidth;w.classList.add('go')}
 let RUN=null;
@@ -778,7 +1455,7 @@ function openMission(id){
  const ui=el('div');
  const ctx={scene:LAB.scene,cam:LAB.cam,ui,demo:true,hud:h=>{$('hud').innerHTML=h},hit:k=>{const g=RUN.goals.find(x=>x.k===k);if(!g||g.ok)return;g.ok=true;toast('✓ '+T(g.t));ding();burst();burst();if(RUN.step===1)renderStep()}};
  RUN.ctx=ctx;RUN.ui=ui;RUN.lab=LABS[m.lab](ctx);LAB.intro={t:0,end:LAB.cam.position.clone(),from:LAB.cam.position.clone().multiplyScalar(2.6).add(new V3(2.5,3,0))};LAB.cam.position.copy(LAB.intro.from);LAB.ctl.addEventListener('start',()=>{LAB.intro=null});LAB.ctl.update();wipe();resize();renderSteps();renderStep();
- if(S.voice)say(T(m.intro[S.age]));
+ if(S.voice)say(m.pre&&T(m.pre[S.age])||T(m.intro[S.age]));
 }
 function closeMission(){hush();RUN=null;$('mis').hidden=true;$('nb').hidden=true;LAB.ctl?.dispose();LAB.ctl=null;mode='gal';$('gl').appendChild(cvs);gc.enabled=true;$('labels').style.display='';resize();openPlanet(G.focus>=0?G.focus:0)}
 function renderSteps(){$('mSteps').innerHTML=STEPS.map((s,i)=>`<button class="${i===RUN.step?'on':''}" data-s="${i}">${i+1}. ${T(s)}</button>`).join('')}
@@ -786,8 +1463,8 @@ $('mSteps').onclick=e=>{const b=e.target.closest('button');if(b)goStep(+b.datase
 function goStep(s){if(!RUN)return;if(s>0&&!RUN.demoDone){RUN.demoDone=true;RUN.ctx.demo=false;RUN.lab.endDemo?.()}RUN.step=s;hush();tick();renderSteps();renderStep();$('panel').scrollTop=0}
 const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
 function renderStep(){const {m,step}=RUN,P=$('panel');P.innerHTML='';const A=S.age;
- if(step===0){P.innerHTML=`<button class="listen" id="ls">${SPK}${T(['Écouter','Listen'])}</button><p>${T(m.intro[A])}</p><div class="card"><h3>${T(['Ta prédiction','Your prediction'])}</h3><p style="font-size:16px">${T(m.pred.q)}</p><div class="ans" id="pa">${m.pred.o.map((o,i)=>`<button data-i="${i}" class="${RUN.pred===i?'ok':''}">${T(o)}</button>`).join('')}</div></div><p style="color:var(--mut);font-size:14px">${T(["Observe l'animation et fais tourner la scène avec le doigt.","Watch the animation and spin the scene with your finger."])}</p><div class="nxt"><button class="btn" id="nx">${T(['Expérimenter','Experiment'])} →</button></div>`;
-  P.querySelector('#ls').onclick=()=>say(T(m.intro[A]));
+ if(step===0){const pre=m.pre&&T(m.pre[A]);P.innerHTML=`${pre?`<div class="card" style="border-left:5px solid var(--tc)"><h3>${T(['Ce qu\'il faut savoir avant','What you need to know first'])}</h3><p style="margin:0 0 8px">${pre}</p><button class="listen" id="lp" style="margin:0">${SPK}${T(['Écouter','Listen'])}</button></div>`:''}<h3 style="font-size:19px;margin:4px 0 8px">${T(['La mission','The mission'])}</h3><button class="listen" id="ls">${SPK}${T(['Écouter','Listen'])}</button><p>${T(m.intro[A])}</p><div class="card"><h3>${T(['Ta prédiction','Your prediction'])}</h3><p style="font-size:16px">${T(m.pred.q)}</p><div class="ans" id="pa">${m.pred.o.map((o,i)=>`<button data-i="${i}" class="${RUN.pred===i?'ok':''}">${T(o)}</button>`).join('')}</div></div><p style="color:var(--mut);font-size:14px">${T(["Observe l'animation et fais tourner la scène avec le doigt.","Watch the animation and spin the scene with your finger."])}</p><div class="nxt"><button class="btn" id="nx">${T(['Expérimenter','Experiment'])} →</button></div>`;
+  P.querySelector('#ls').onclick=()=>say(T(m.intro[A]));if(pre)P.querySelector('#lp').onclick=()=>say(pre);
   P.querySelector('#pa').onclick=e=>{const b=e.target.closest('button');if(!b)return;RUN.pred=+b.dataset.i;tick();P.querySelectorAll('#pa button').forEach(x=>x.classList.toggle('ok',x===b));toast(T(['Prédiction notée ! Vérifie-la en expérimentant.','Prediction saved! Test it by experimenting.']))};
   P.querySelector('#nx').onclick=()=>goStep(1)}
  else if(step===1){const n=RUN.goals.filter(g=>g.ok).length;
@@ -834,21 +1511,22 @@ function modal(h){$('mdb').innerHTML=h;$('md').hidden=false}
 function closeModal(){$('md').hidden=true;hush()}
 $('md').addEventListener('click',e=>{if(e.target.id==='md')closeModal()});
 function settings(){const opt=(k,v,lbl)=>`<button class="opt${S[k]===v?' sel':''}" data-k="${k}" data-v="${v}">${lbl}</button>`;
- modal(`<h2>${T(['Réglages','Settings'])}</h2><h3>${T(['Langue','Language'])}</h3><div class="seg">${opt('lang','fr','Français')}${opt('lang','en','English')}</div><h3>${T(['Âge','Age'])}</h3><div class="seg">${['k','t','l'].map(a=>opt('age',a,T(AG[a]))).join('')}</div><h3>${T(['Voix off','Narration'])}</h3><div class="seg">${opt('voice',true,T(['Activée','On']))}${opt('voice',false,T(['Coupée','Off']))}</div><h3>${T(['Mode stylet','Stylus mode'])}</h3><p style="color:var(--mut);margin:0 0 6px;font-size:14px">${T(['Carnet sensible à la pression ; la paume posée sur l\'écran est ignorée.','Pressure-sensitive notebook; a palm resting on the screen is ignored.'])}</p><div class="seg">${opt('stylus',true,T(['Activé','On']))}${opt('stylus',false,T(['Désactivé','Off']))}</div><h3>${T(['Qualité graphique','Graphics quality'])}</h3><div class="seg">${opt('q','auto',T(['Auto (adaptative)','Auto (adaptive)']))}${opt('q','max',T(['Maximum','Maximum']))}${opt('q','eco',T(['Économie','Battery saver']))}</div><details class="card"><summary style="font-weight:800;cursor:pointer">${T(['Méthode pédagogique et sources','Teaching method and sources'])}</summary><p style="font-size:15px;color:var(--mut)">${T(['Chaque mission suit le cycle Découvrir → Prédire → Expérimenter → Comprendre → Se tester, puis les questions ratées reviennent en révision espacée.','Each mission follows Discover → Predict → Experiment → Understand → Test yourself, then missed questions return in spaced review.'])}</p><ul class="src">${METHOD.map(s=>`<li>${T(s)}</li>`).join('')}</ul></details><div class="nxt"><button class="btn ghost" id="rst">${T(['Effacer ma progression','Erase my progress'])}</button><button class="btn" id="sOk">OK</button></div>`);
- $('mdb').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{let v=b.dataset.v;if(v==='true')v=true;if(v==='false')v=false;S[b.dataset.k]=v;save();tick();if(b.dataset.k==='q'){Q.lvl=0;applyQ()}settings();refreshLabels();applyLang()});
+ modal(`<h2>${T(['Réglages','Settings'])}</h2><h3>${T(['Langue','Language'])}</h3><div class="seg">${opt('lang','fr','Français')}${opt('lang','en','English')}</div><h3>${T(['Âge','Age'])}</h3><div class="seg">${['k','t','l'].map(a=>opt('age',a,T(AG[a]))).join('')}</div><h3>${T(['Voix off','Narration'])}</h3><div class="seg">${opt('voice',true,T(['Activée','On']))}${opt('voice',false,T(['Coupée','Off']))}</div><h3>${T(['Guide et voix','Guide and voice'])}</h3><div class="seg">${opt('vg','f',T(['Prof. Lina · féminine','Prof. Lina · female']))}${opt('vg','m',T(['Prof. Max · masculine','Prof. Max · male']))}</div><h3>${T(['Vitesse de la voix','Voice speed'])}</h3><div class="seg">${opt('vr',.8,T(['Lente','Slow']))}${opt('vr',.9,T(['Normale','Normal']))}${opt('vr',1,T(['Rapide','Fast']))}</div><h3>${T(['Mode stylet','Stylus mode'])}</h3><p style="color:var(--mut);margin:0 0 6px;font-size:14px">${T(['Carnet sensible à la pression ; la paume posée sur l\'écran est ignorée.','Pressure-sensitive notebook; a palm resting on the screen is ignored.'])}</p><div class="seg">${opt('stylus',true,T(['Activé','On']))}${opt('stylus',false,T(['Désactivé','Off']))}</div><h3>${T(['Qualité graphique','Graphics quality'])}</h3><div class="seg">${opt('q','auto',T(['Auto (adaptative)','Auto (adaptive)']))}${opt('q','max',T(['Maximum','Maximum']))}${opt('q','eco',T(['Économie','Battery saver']))}</div><details class="card"><summary style="font-weight:800;cursor:pointer">${T(['Méthode pédagogique et sources','Teaching method and sources'])}</summary><p style="font-size:15px;color:var(--mut)">${T(['Chaque mission suit le cycle Découvrir → Prédire → Expérimenter → Comprendre → Se tester, puis les questions ratées reviennent en révision espacée.','Each mission follows Discover → Predict → Experiment → Understand → Test yourself, then missed questions return in spaced review.'])}</p><ul class="src">${METHOD.map(s=>`<li>${T(s)}</li>`).join('')}</ul></details><div class="nxt"><button class="btn ghost" id="rst">${T(['Effacer ma progression','Erase my progress'])}</button><button class="btn" id="sOk">OK</button></div>`);
+ $('mdb').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{let v=b.dataset.v;if(v==='true')v=true;if(v==='false')v=false;if(b.dataset.k==='vr')v=+v;S[b.dataset.k]=v;save();tick();if(b.dataset.k==='q'){Q.lvl=0;applyQ()}if(b.dataset.k==='vg'){setProf();GD.first=true}guideLabels();settings();refreshLabels();applyLang()});
  $('sOk').onclick=closeModal;$('rst').onclick=()=>{$('rst').outerHTML=`<button class="btn ghost" id="rst2" style="color:var(--bad)">${T(['Confirmer l\'effacement','Confirm erase'])}</button>`;$('rst2').onclick=()=>{S.done={};S.coll=[];S.rev=[];S.xp=0;save();closeModal();refreshLabels()}}}
 $('gSet').onclick=settings;
 function applyLang(){document.documentElement.lang=S.lang||'fr'}
-function onboarding(){const sel={lang:S.lang,age:S.age,stylus:S.stylus};
+function onboarding(){const sel={lang:S.lang,age:S.age,stylus:S.stylus,vg:S.vg||'f'};
  const draw=()=>{const L=sel.lang==='en'?1:0;const t=a=>a[L];
   $('obT').textContent=t(["Le Labo de l'Univers","The Universe Lab"]);$('obS').textContent=t(['Explore la science planète par planète : expériences 3D, voix off et défis.','Explore science planet by planet: 3D experiments, narration and challenges.']);
   $('obA').textContent=t(['Ton âge','Your age']);$('obP').textContent=t(['Tu utilises un stylet ?','Do you use a stylus?']);$('obGo').textContent=t(['Décoller !','Lift off!']);
   $('obLang').innerHTML=[['fr','Français'],['en','English']].map(([v,l])=>`<button class="opt${sel.lang===v?' sel':''}" data-k="lang" data-v="${v}">${l}</button>`).join('');
   $('obAge').innerHTML=[['k',['Explorateur','Explorer']],['t',['Chercheur','Researcher']],['l',['Scientifique','Scientist']]].map(([v,n])=>`<button class="opt${sel.age===v?' sel':''}" data-k="age" data-v="${v}">${t(n)}<small>${t(AG[v])}</small></button>`).join('');
   $('obPen').innerHTML=[[true,['Oui, stylet','Yes, stylus']],[false,['Non, le doigt','No, finger']]].map(([v,n])=>`<button class="opt${sel.stylus===v?' sel':''}" data-k="stylus" data-v="${v}">${t(n)}</button>`).join('');
+  $('obG').textContent=t(['Ton guide et sa voix','Your guide and voice']);$('obGd').innerHTML=[['f',['Prof. Lina','Prof. Lina'],['voix féminine','female voice']],['m',['Prof. Max','Prof. Max'],['voix masculine','male voice']]].map(([v,n,d])=>`<button class="opt${sel.vg===v?' sel':''}" data-k="vg" data-v="${v}">${t(n)}<small>${t(d)}</small></button>`).join('');
   $('obGo').disabled=!(sel.lang&&sel.age)};
  $('onb').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;let v=b.dataset.v;if(v==='true')v=true;if(v==='false')v=false;sel[b.dataset.k]=v;tick();draw()};
- $('obGo').onclick=()=>{Object.assign(S,sel);save();applyLang();$('onb').hidden=true;$('gal').hidden=false;refreshLabels();warp(2.8);say(T(["Bienvenue dans le Labo de l'Univers ! Chaque planète est un thème scientifique. Touche-en une pour commencer.","Welcome to the Universe Lab! Each planet is a science theme. Tap one to begin."]))};
+ $('obGo').onclick=()=>{Object.assign(S,sel);save();applyLang();setProf();guideLabels();$('onb').hidden=true;$('gal').hidden=false;refreshLabels();warp(2.8);say(T(["Bienvenue dans le Labo de l'Univers ! Chaque planète est un thème scientifique. Touche-en une pour commencer.","Welcome to the Universe Lab! Each planet is a science theme. Tap one to begin."]))};
  $('onb').hidden=false;draw()}
 
 /* ================= NOTEBOOK (stylus) ================= */
@@ -871,7 +1549,7 @@ const NB={ctx:null,col:'#ffd23f',w:4,er:false,pen:false,draw:null,store:{}};
 
 /* ================= LOOP ================= */
 const clock=new THREE.Clock();let fpsT=0,fpsN=0;const LV=new V3();
-function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);
+let GTm=0;function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);GTm+=dt;guideUpdate(dt,GTm);
  fpsT+=dt;fpsN++;if(fpsT>2.5){const f=fpsN/fpsT;fpsT=0;fpsN=0;if(S.q==='auto'&&!document.hidden&&f<40&&Q.lvl<2){Q.lvl++;applyQ()}}
  if(mode==='gal'){G.t+=dt;G.sunMat.uniforms.t.value=G.t;G.spiral.rotation.y+=dt*.01;G.belt.rotation.y+=dt*.02;if(G.ico){G.ico.rotation.x+=dt;G.ico.rotation.z+=dt*.7}
   G.pl.forEach(p=>{if(G.focus<0)p.a+=p.sp*dt;p.grp.position.set(Math.cos(p.a)*p.R,Math.sin(p.a*2)*.25,Math.sin(p.a)*p.R);p.mesh.rotation.y+=dt*.25;p.emb.rotation.y+=dt*.6;if(p.clouds)p.clouds.rotation.y+=dt*.32});
@@ -885,7 +1563,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   if(LAB.intro){LAB.intro.t+=dt/1.5;const u=Math.min(1,LAB.intro.t),k=1-Math.pow(1-u,3);LAB.cam.position.lerpVectors(LAB.intro.from,LAB.intro.end,k);if(u>=1)LAB.intro=null}
   LAB.ctl.update();RP.scene=LAB.scene;RP.camera=LAB.cam;comp.render()}}
 /* boot */
-READY=true;applyLang();refreshLabels();applyQ();loop();
+READY=true;applyLang();refreshLabels();applyQ();setProf();guideLabels();loop();
 $('mSay').classList.toggle('on',S.voice);
 if(!S.lang||!S.age)onboarding();else{$('gal').hidden=false;warp(2)}
 }
