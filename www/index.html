@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Eurêka — Le Labo de l'Univers</title>
+<meta name="claude:search" content="Eurêka is a playful science learning app in French and English. Learners explore a 3D galaxy where each planet is a science theme (chemistry, forces, energy, light, space, life, Earth, hidden maths) and follow mission paths from easy to advanced, with narrated lessons, interactive 3D lab experiments, quizzes and spaced review. Three age groups (6-12, 13-15, 16-18), tablet and phone friendly, with a stylus notebook mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: joyeux, curieux, jamais enfantin pour les grands ; science exacte.
+   IDEA: un planétarium de poche — chaque thème est une planète, chaque leçon une mission.
+   PICTURE: la galaxie 3D vivante, puis le labo 3D qui occupe la scène.
+   COLOUR+TYPE: nuit spatiale #070b1a, encre lune, jaune étoile pour l'action, une couleur par planète ; Fredoka,Nunito,sans-serif + Nunito.
+   LAYOUT: scène 3D plein écran ; panneau latéral en paysage, feuille du bas en portrait. */
+:root{color-scheme:dark;--bg:#070b1a;--ink:#eef2ff;--mut:#a3aed0;--card:rgba(16,23,50,.9);--line:rgba(150,170,255,.2);--acc:#ffd23f;--ok:#3ee08f;--bad:#ff6b7a;--tc:#19d3c5}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(1200px 800px at 70% 20%,#16204a 0,#0a1028 45%,#070b1a 100%) fixed;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+h1,h2,h3,b.t{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gl{position:fixed;inset:0;z-index:0}
+#gl canvas,#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.scr{position:fixed;inset:0;z-index:2;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.scr>*{pointer-events:auto}
+.scr[hidden]{display:none!important}
+.bar{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.logo{font:700 26px/1 Fredoka,sans-serif;letter-spacing:.5px;display:flex;align-items:center;gap:8px}
+.logo i{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c4,#ffd23f 45%,#f08a1c);box-shadow:0 0 18px #ffd23f99}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:800;font-size:15px;white-space:nowrap}
+.ib{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);flex:none}
+.ib svg{width:24px;height:24px}
+.ib.on{background:var(--acc);color:#1a1300}
+.btn{min-height:52px;padding:12px 22px;border-radius:16px;background:var(--acc);color:#1a1300;font-weight:800;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 6px 0 #b8901a,0 10px 24px #0006;transition:transform .12s}
+.btn:active{transform:translateY(3px);box-shadow:0 3px 0 #b8901a}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.btn:disabled{opacity:.45}
+.sp{flex:1}
+</style>
+
+<div id="gl"></div>
+
+<!-- ONBOARDING -->
+<style>
+#onb{display:grid;place-items:center;background:rgba(5,8,20,.55);backdrop-filter:blur(3px);overflow:auto}
+.ob{width:min(560px,94vw);padding:28px 24px;border-radius:28px;background:var(--card);border:1px solid var(--line);text-align:center;box-shadow:0 20px 60px #0008}
+.ob h1{font-size:clamp(32px,7vw,48px);margin:8px 0 6px}
+.ob p{color:var(--mut);margin:0 0 18px}
+.ob .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:10px 0 18px}
+.opt{padding:16px 12px;border-radius:18px;background:#ffffff0d;border:2px solid var(--line);font-weight:800;font-size:17px;min-height:64px}
+.opt small{display:block;font-weight:600;color:var(--mut);font-size:13px;margin-top:4px}
+.opt.sel{border-color:var(--acc);background:#ffd23f22}
+.ob h3{font-size:18px;margin-top:6px;text-align:start}
+</style>
+<section id="onb" class="scr" hidden>
+  <div class="ob">
+    <div class="logo" style="justify-content:center"><i></i>Eurêka!</div>
+    <h1 id="obT">Le Labo de l'Univers</h1>
+    <p id="obS">Explore la science planète par planète.</p>
+    <h3 id="obL">Langue · Language</h3>
+    <div class="grid" id="obLang"></div>
+    <h3 id="obA">Ton âge</h3>
+    <div class="grid" id="obAge"></div>
+    <h3 id="obP">Tu utilises un stylet ?</h3>
+    <div class="grid" id="obPen"></div>
+    <button class="btn" id="obGo" disabled>Décoller !</button>
+  </div>
+</section>
+
+<!-- GALAXY -->
+<style>
+#labels{position:fixed;inset:0;pointer-events:none;z-index:1}
+.plab{position:absolute;left:0;top:0;pointer-events:auto;transform:translate(-50%,0);padding:6px 12px;border-radius:99px;background:rgba(10,16,40,.72);border:1px solid var(--line);font:600 14px/1.2 Fredoka,sans-serif;white-space:nowrap;display:flex;align-items:center;gap:6px;min-height:36px}
+.plab i{width:10px;height:10px;border-radius:50%}
+.plab small{color:var(--mut);font:700 12px Nunito}
+#pcard{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(520px,94vw);padding:20px;border-radius:24px;background:var(--card);border:1px solid var(--line);box-shadow:0 20px 50px #0009;animation:up .35s ease}
+#pcard h2{font-size:30px;color:var(--tc)}
+#pcard p{color:var(--mut);margin:6px 0 14px}
+#pcard .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@keyframes up{from{transform:translate(-50%,30px);opacity:0}}
+.hint{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);color:var(--mut);font-weight:700;background:rgba(10,16,40,.6);padding:8px 16px;border-radius:99px;white-space:nowrap;font-size:14px}
+</style>
+<div id="labels"></div>
+<section id="gal" class="scr" hidden>
+  <div class="bar">
+    <div class="logo"><i></i>Eurêka!</div><span class="sp"></span>
+    <span class="chip" id="xp">★ 0</span>
+    <button class="ib" id="gSet" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="hint" id="gHint">Touche une planète</div>
+  <div id="pcard" hidden></div>
+</section>
+
+<!-- PLANET PATH -->
+<style>
+#pl .sheet{position:absolute;right:0;top:0;bottom:0;width:min(440px,100%);background:linear-gradient(90deg,transparent,rgba(8,12,30,.92) 12%);padding:14px 16px 24px 36px;overflow:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:760px),(orientation:portrait) and (max-width:1000px){#pl .sheet{top:auto;height:64%;width:100%;padding:14px 14px 30px;border-radius:26px 26px 0 0;background:rgba(8,12,30,.95);border-top:1px solid var(--line)}}
+#pl h2{font-size:34px;color:var(--tc)}
+.prog{height:10px;border-radius:9px;background:#ffffff14;overflow:hidden;margin:10px 0 4px}.prog i{display:block;height:100%;background:var(--tc);border-radius:9px}
+.path{list-style:none;padding:8px 0 0;margin:0;position:relative}
+.path::before{content:"";position:absolute;left:31px;top:20px;bottom:20px;width:4px;border-radius:4px;background:repeating-linear-gradient(var(--tc) 0 10px,transparent 10px 18px);opacity:.45}
+.node{position:relative;display:flex;gap:14px;align-items:center;padding:8px 6px;margin:4px 0;border-radius:18px;min-height:64px}
+.node.r{margin-left:22px}
+.node .dot{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font:700 18px Fredoka,Nunito,sans-serif;background:#1a2350;border:3px solid var(--line);position:relative;z-index:1}
+.node.play .dot{background:var(--tc);color:#04121a;border-color:#fff8;box-shadow:0 0 0 6px color-mix(in srgb,var(--tc) 25%,transparent),0 0 24px var(--tc)}
+.node.play{cursor:pointer}.node.play:active{background:#ffffff0d}
+.node.done .dot{background:var(--acc);color:#1a1300;font-size:14px}
+.node.soon,.node.age{opacity:.62}
+.node .nt b{display:block;font:600 17px/1.2 Fredoka,Nunito,sans-serif}
+.node .nt small{color:var(--mut);font-weight:700;font-size:13px}
+.lv{color:var(--acc);letter-spacing:1px}
+</style>
+<section id="pl" class="scr" hidden>
+  <div class="sheet">
+    <div class="bar" style="padding:0 0 8px"><button class="ib" id="plBack" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button><span class="sp"></span><span class="chip" id="plRev" hidden></span></div>
+    <h2 id="plT"></h2>
+    <div class="prog"><i id="plP"></i></div>
+    <small id="plS" style="color:var(--mut);font-weight:700"></small>
+    <ol class="path" id="plList"></ol>
+  </div>
+</section>
+
+<!-- MISSION -->
+<style>
+#mis{display:grid;grid-template-rows:auto auto minmax(0,1fr);background:var(--bg)}
+.mbar{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.mt{flex:1;line-height:1.15}.mt small{display:block;color:var(--tc);font-weight:800;font-size:13px}.mt b{font:600 20px Fredoka,Nunito,sans-serif}
+.steps{display:flex;gap:6px;padding:8px 12px;overflow-x:auto;scrollbar-width:none}
+.steps button{flex:1 0 auto;min-height:44px;padding:8px 14px;border-radius:12px;background:#ffffff0a;border:1px solid var(--line);font-weight:800;font-size:14px;color:var(--mut);white-space:nowrap}
+.steps button.on{background:var(--tc);color:#04121a;border-color:transparent}
+.steps button.ok{color:var(--ink)}
+.mbody{display:grid;grid-template-rows:minmax(230px,44%) minmax(0,1fr);min-height:0}
+@media (min-width:820px) and (orientation:landscape),(min-width:1100px){.mbody{grid-template-rows:none;grid-template-columns:minmax(0,1fr) minmax(340px,430px)}}
+#stage{position:relative;min-height:0;background:radial-gradient(circle at 50% 40%,#1b2760,#0a1030 70%)}
+#hud{position:absolute;left:12px;top:10px;right:12px;pointer-events:none;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.hb{background:rgba(6,10,28,.75);border:1px solid var(--line);border-radius:14px;padding:6px 12px;font-weight:800}
+.hb.big{font:700 34px/1 Fredoka,Nunito,sans-serif;padding:8px 14px}
+#panel{overflow:auto;padding:16px 16px 28px;border-left:1px solid var(--line);-webkit-overflow-scrolling:touch;user-select:text;-webkit-user-select:text}
+#panel p{margin:0 0 12px;font-size:17px}
+.card{background:#ffffff08;border:1px solid var(--line);border-radius:18px;padding:14px;margin:0 0 14px}
+.card h3{font-size:19px;margin-bottom:8px}
+.key{border-left:5px solid var(--acc);background:#ffd23f14}
+.ans{display:grid;gap:8px}
+.ans button{min-height:52px;text-align:start;padding:12px 14px;border-radius:14px;background:#ffffff0d;border:2px solid var(--line);font-weight:700;font-size:16px}
+.ans button.ok{border-color:var(--ok);background:#3ee08f22}.ans button.no{border-color:var(--bad);background:#ff6b7a22}
+.goals{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.goals li{display:flex;gap:10px;align-items:flex-start;font-weight:700}
+.goals li i{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:16px}
+.goals li.ok i{background:var(--ok);border-color:var(--ok);color:#03210f}
+.goals li.ok span{color:var(--mut);text-decoration:line-through}
+.nxt{display:flex;justify-content:flex-end;gap:10px;margin-top:6px;flex-wrap:wrap}
+.src{color:var(--mut);font-size:14px}.src li{margin:2px 0}
+.listen{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:12px;background:#ffffff10;border:1px solid var(--line);font-weight:800;font-size:15px;margin-bottom:10px}
+.listen svg{width:20px;height:20px}
+</style>
+<section id="mis" class="scr" hidden>
+  <header class="mbar">
+    <button class="ib" id="mBack" aria-label="Retour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="mt"><small id="mTh"></small><b id="mT"></b></div>
+    <button class="ib" id="mSay" aria-label="Voix"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></button>
+    <button class="ib" id="mPen" aria-label="Carnet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+  </header>
+  <nav class="steps" id="mSteps"></nav>
+  <div class="mbody"><div id="stage"><div id="hud"></div></div><div id="panel"></div></div>
+</section>
+
+<!-- NOTEBOOK (stylus) -->
+<style>
+#nb{z-index:8;background:rgba(4,8,22,.35)}
+#nbc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.nbbar{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;padding:8px;border-radius:20px;background:var(--card);border:1px solid var(--line);flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw}
+.sw{width:44px;height:44px;border-radius:50%;border:3px solid transparent}.sw.on{border-color:#fff}
+.nbt{position:absolute;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);font-weight:800;color:var(--mut);background:var(--card);padding:6px 14px;border-radius:99px;font-size:14px;white-space:nowrap}
+</style>
+<section id="nb" class="scr" hidden>
+  <canvas id="nbc"></canvas>
+  <div class="nbt" id="nbTitle">Carnet de labo</div>
+  <div class="nbbar" id="nbBar"></div>
+</section>
+
+<!-- MODAL -->
+<style>
+#md{z-index:9;display:grid;place-items:center;background:rgba(3,6,18,.7);backdrop-filter:blur(4px);overflow:auto;padding:16px}
+.mdb{width:min(620px,100%);max-height:92vh;overflow:auto;padding:22px;border-radius:24px;background:#10173a;border:1px solid var(--line)}
+.mdb h2{font-size:28px;margin-bottom:12px}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.seg .opt{flex:1;min-height:52px;padding:10px}
+.res{text-align:center}.res .stars{font:700 56px/1 Fredoka,Nunito,sans-serif;color:var(--acc);letter-spacing:6px;margin:10px 0}
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-140%);z-index:10;background:var(--ok);color:#03210f;font-weight:800;padding:12px 20px;border-radius:16px;transition:transform .35s;box-shadow:0 10px 30px #0008;max-width:92vw;text-align:center}
+#toast.on{transform:translate(-50%,0)}
+#wipe{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 50%,#fff 0,var(--tc) 18%,transparent 62%)}#wipe.go{animation:wp .75s ease-out}@keyframes wp{0%{opacity:1;transform:scale(.15)}60%{opacity:.9}100%{opacity:0;transform:scale(3.2)}}
+</style>
+<section id="md" class="scr" hidden><div class="mdb" id="mdb"></div></section>
+<div id="toast"></div><div id="wipe"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+{
+/* ================= STATE ================= */
+const KEY='eureka.v1';
+let S={lang:null,age:null,stylus:false,voice:true,q:'auto',done:{},coll:[],rev:[],xp:0};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s)S=Object.assign(S,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const LI=()=>S.lang==='en'?1:0;
+const T=a=>Array.isArray(a)?(a[LI()]??a[0]):a;
+const $=id=>document.getElementById(id);
+const AG={k:['6-12 ans','6-12 yrs'],t:['13-15 ans','13-15 yrs'],l:['16-18 ans','16-18 yrs']};
+const sub=f=>f.replace(/\d/g,d=>'₀₁₂₃₄₅₆₇₈₉'[d]);
+const supN=n=>String(n).replace(/\d/g,d=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+const chg=q=>q===0?'':(Math.abs(q)>1?supN(Math.abs(q)):'')+(q>0?'⁺':'⁻');
+const fmt=(x,d=2)=>S.lang==='en'?x.toFixed(d):x.toFixed(d).replace('.',',');
+
+/* ================= SOUND + VOICE ================= */
+let AC=null;
+const actx=()=>{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC};
+function tone(fs,dur=.12){try{const A=actx();let t=A.currentTime;for(const f of fs){const o=A.createOscillator(),g=A.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.18,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur+.1);o.connect(g).connect(A.destination);o.start(t);o.stop(t+dur+.12);t+=dur*.8}}catch(e){}}
+const vib=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const ding=()=>{tone([660,880,1320]);vib([18,40,18])},buzz=()=>{tone([220,180],.15);vib(60)},tick=()=>{tone([520],.05);vib(8)};
+function whoosh(d){try{const A=actx(),t=A.currentTime,o=A.createOscillator(),g=A.createGain(),f=A.createBiquadFilter();o.type='sawtooth';o.frequency.setValueAtTime(55,t);o.frequency.exponentialRampToValueAtTime(380,t+d*.5);o.frequency.exponentialRampToValueAtTime(45,t+d);f.type='lowpass';f.frequency.value=800;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.07,t+d*.4);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(f).connect(g).connect(A.destination);o.start(t);o.stop(t+d+.05)}catch(e){}}
+/* Natural voices: pre-generated neural audio (voice/<key>.mp3 listed in voice/manifest.json); device speech as fallback */
+const hashK=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)};
+let VOICES={};fetch('voice/manifest.json').then(r=>r.ok?r.json():{}).then(j=>{VOICES=j||{}}).catch(()=>{});
+let curAudio=null;
+function say(txt){
+  if(!S.voice||!txt)return;hush();
+  const L=S.lang==='en'?'en':'fr',k=hashK(L+'|'+txt);
+  if(VOICES[k]){try{curAudio=new Audio('voice/'+VOICES[k]);curAudio.play().catch(()=>sayTTS(txt))}catch(e){sayTTS(txt)}return}
+  sayTTS(txt);
+}
+function sayTTS(txt){
+  if(!('speechSynthesis' in window))return;
+  try{const u=new SpeechSynthesisUtterance(txt.replace(/[₀-₉]/g,c=>'0123456789'['₀₁₂₃₄₅₆₇₈₉'.indexOf(c)]).replace(/[⁺⁻⁰¹²³⁴⁵⁶⁷⁸⁹]/g,' '));
+  const L=S.lang==='en'?'en':'fr';u.lang=L==='en'?'en-GB':'fr-BE';
+  const vs=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith(L));
+  const pref=v=>(/natural|premium|enhanced|neural|online/i.test(v.name)?4:0)+(/google/i.test(v.name)?2:0)+(/be/i.test(v.lang)?1:0);
+  u.voice=vs.sort((a,b)=>pref(b)-pref(a))[0]||null;
+  u.rate=S.age==='k'?.93:1;speechSynthesis.speak(u)}catch(e){}
+}
+const hush=()=>{try{curAudio&&curAudio.pause();curAudio=null;speechSynthesis.cancel()}catch(e){}};
+if('speechSynthesis' in window)try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+let toastT=0;function toast(m,bad){const t=$('toast');t.textContent=m;t.style.background=bad?'var(--bad)':'var(--ok)';t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200)}
+
+/* ================= RENDERER ================= */
+let READY=false;
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const cvs=renderer.domElement;$('gl').appendChild(cvs);
+let mode='gal';
+const comp=new EffectComposer(renderer);const RP=new RenderPass(new THREE.Scene(),new THREE.PerspectiveCamera());comp.addPass(RP);
+const bloom=new UnrealBloomPass(new THREE.Vector2(512,512),.85,.55,.8);comp.addPass(bloom);comp.addPass(new OutputPass());
+const Q={lvl:0,bloom:true};
+function applyQ(){const d=devicePixelRatio||1;let pr=Math.min(d,2),bl=true;if(S.q==='eco'){pr=1;bl=false}else if(S.q!=='max'){if(Q.lvl>=1)pr=Math.max(1,Math.min(d,1.3));if(Q.lvl>=2)bl=false}renderer.setPixelRatio(pr);comp.setPixelRatio(pr);bloom.enabled=bl;Q.bloom=bl;resize()}
+function resize(){if(!READY)return;const p=cvs.parentElement;const w=p.clientWidth||innerWidth,h=p.clientHeight||innerHeight;renderer.setSize(w,h,false);comp.setSize(w,h);const c=mode==='lab'?LAB.cam:G.cam;c.aspect=w/h;c.updateProjectionMatrix()}
+const ro=new ResizeObserver(()=>resize());ro.observe($('gl'));ro.observe($('stage'));addEventListener('resize',()=>resize());
+
+const V3=THREE.Vector3;
+const sphG=new THREE.SphereGeometry(1,28,18);
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.35,metalness:.05,...o});
+const PM=(c,o={})=>new THREE.MeshPhysicalMaterial({color:c,roughness:.22,metalness:0,clearcoat:1,clearcoatRoughness:.12,...o});
+function fresnelMat(c,pw=3,k=2){return new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(c)},p:{value:pw},k:{value:k}},vertexShader:`varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,fragmentShader:`uniform vec3 c;uniform float p;uniform float k;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.-abs(dot(normalize(vN),vV)),p);gl_FragColor=vec4(c*f*k,f);}`,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})}
+function glowTex(c1,c2='rgba(0,0,0,0)'){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,c1);g.addColorStop(1,c2);x.fillStyle=g;x.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+function rng(s){return()=>{s=(s*16807)%2147483647;return(s-1)/2147483646}}
+
+/* ================= THEMES & CATALOGUE ================= */
+const THEMES=[
+ {id:'chem',c:'#19d3c5',n:['Matière & Chimie','Matter & Chemistry'],d:['Atomes, molécules, réactions : de quoi est fait le monde ?','Atoms, molecules, reactions: what is the world made of?'],m:['states','atom','molecules','ph',["Mélanges et solutions","Mixtures and solutions",1],["Séparer un mélange : filtrer, distiller","Separating mixtures: filtering, distilling",1],["Masse volumique : ça flotte ?","Density: will it float?",1],'lavoisier',["Le tableau périodique et ses familles","The periodic table and its families",2],'equations',["Liaisons ioniques et covalentes","Ionic and covalent bonds",2],["Dissolution et concentration","Dissolving and concentration",2],["La mole et la masse molaire","The mole and molar mass",3],["Vitesse de réaction et catalyseurs","Reaction rates and catalysts",3],["Oxydoréduction et piles","Redox and batteries",3],["Chimie organique : chaînes carbonées","Organic chemistry: carbon chains",3],["Polymères et plastiques","Polymers and plastics",3]]},
+ {id:'force',c:'#ff8a3d',n:['Forces & Mouvement','Forces & Motion'],d:['Pousser, tomber, flotter, accélérer : la mécanique du monde.','Push, fall, float, speed up: the mechanics of the world.'],m:[["Pousser et tirer","Push and pull",1],["Tout tombe pareil ? L'expérience de Galilée","Does everything fall the same? Galileo's test",1],["Les frottements","Friction",1],["Leviers et poulies","Levers and pulleys",1],["Flotter ou couler : Archimède","Float or sink: Archimedes",1],["La pression","Pressure",2],["Vitesse et accélération","Speed and acceleration",2],["1re loi de Newton : l'inertie","Newton's 1st law: inertia",2],["2e loi : F = m·a","2nd law: F = m·a",2],["3e loi : action-réaction et fusées","3rd law: action-reaction and rockets",2],["Montagnes russes : énergie cinétique et potentielle","Roller coaster: kinetic and potential energy",2],["Chute libre et tir parabolique","Free fall and projectiles",3],["Mouvement circulaire","Circular motion",3],["Quantité de mouvement et collisions","Momentum and collisions",3]]},
+ {id:'elec',c:'#ffd23f',n:['Énergie & Électricité','Energy & Electricity'],d:['Allumer, aimanter, produire : l\'énergie sous toutes ses formes.','Light up, magnetise, generate: energy in all its forms.'],m:[["Les formes d'énergie","Forms of energy",1],["Allume l'ampoule : circuit simple","Light the bulb: a simple circuit",1],["Conducteurs et isolants","Conductors and insulators",1],["Aimants et pôles","Magnets and poles",1],["Électricité statique","Static electricity",1],["Série ou parallèle ?","Series or parallel?",2],["L'électroaimant","The electromagnet",2],["Loi d'Ohm","Ohm's law",2],["Puissance et consommation","Power and consumption",2],["Énergies renouvelables","Renewable energy",2],["Centrale : de la chaleur au courant","Power plant: from heat to current",3],["Induction et alternateur","Induction and generators",3],["Rendement et conservation de l'énergie","Efficiency and energy conservation",3]]},
+ {id:'light',c:'#ff5fa2',n:['Lumière & Ondes','Light & Waves'],d:['Couleurs, miroirs, sons et ondes invisibles.','Colours, mirrors, sounds and invisible waves.'],m:[["Ombres et lumière","Light and shadows",1],["L'arc-en-ciel : le prisme","Rainbows: the prism",1],["Miroirs et réflexion","Mirrors and reflection",1],["Le son : des vibrations","Sound: vibrations",1],["La paille cassée : réfraction","The broken straw: refraction",2],["Lentilles et loupe","Lenses and magnifiers",2],["L'œil et la vision","The eye and vision",2],["Synthèse des couleurs (RVB)","Mixing coloured light (RGB)",2],["Hauteur et fréquence","Pitch and frequency",2],["Écho et vitesse du son","Echo and the speed of sound",2],["Ondes : longueur et amplitude","Waves: wavelength and amplitude",3],["Le spectre électromagnétique","The electromagnetic spectrum",3],["Effet Doppler","The Doppler effect",3],["Interférences","Interference",3]]},
+ {id:'space',c:'#5b8cff',n:['Espace','Space'],d:['Du jour et de la nuit jusqu\'aux trous noirs.','From day and night to black holes.'],m:[["Jour et nuit","Day and night",1],["Les phases de la Lune","Phases of the Moon",1],["Les saisons","The seasons",1],["Le système solaire à l'échelle","The solar system to scale",1],["Ton poids sur Mars","Your weight on Mars",1],["Les éclipses","Eclipses",2],["Étoiles et constellations","Stars and constellations",2],["Mettre un satellite en orbite","Putting a satellite in orbit",2],["Fusées et propulsion","Rockets and propulsion",2],["La vie d'une étoile","The life of a star",3],["Les trous noirs","Black holes",3],["Galaxies et année-lumière","Galaxies and light-years",3],["Exoplanètes","Exoplanets",3],["Big Bang et expansion","The Big Bang and expansion",3]]},
+ {id:'life',c:'#4fd27a',n:['Le Vivant','Living Things'],d:['Cellules, corps humain, ADN et évolution.','Cells, the human body, DNA and evolution.'],m:[["Vivant ou non vivant ?","Living or not?",1],["Les cinq sens","The five senses",1],["Squelette et muscles","Skeleton and muscles",1],["Le voyage de la digestion","The journey of digestion",1],["Le cœur et la circulation","The heart and circulation",1],["La respiration","Breathing",2],["La cellule","The cell",2],["La photosynthèse","Photosynthesis",2],["Chaînes alimentaires","Food chains",2],["Microbes et immunité","Microbes and immunity",2],["Le cerveau et les neurones","The brain and neurons",3],["L'ADN et l'hérédité","DNA and heredity",3],["Les lois de Mendel","Mendel's laws",3],["Évolution et sélection naturelle","Evolution and natural selection",3]]},
+ {id:'earth',c:'#3fb6d6',n:['Terre & Climat','Earth & Climate'],d:['Volcans, océans, météo et climat qui change.','Volcanoes, oceans, weather and a changing climate.'],m:[["Les roches","Rocks",1],["Le cycle de l'eau","The water cycle",1],["Les volcans","Volcanoes",1],["Météo : nuages et pluie","Weather: clouds and rain",1],["Les fossiles","Fossils",1],["Séismes et plaques tectoniques","Earthquakes and plate tectonics",2],["L'atmosphère en couches","The layers of the atmosphere",2],["L'effet de serre","The greenhouse effect",2],["Érosion et paysages","Erosion and landscapes",2],["Océans et courants","Oceans and currents",2],["Le climat change : les preuves","Climate change: the evidence",3],["Ressources et recyclage","Resources and recycling",3],["Biodiversité et écosystèmes","Biodiversity and ecosystems",3]]},
+ {id:'math',c:'#c9b6ff',n:['Les maths cachées','Hidden Maths'],d:['Les nombres et les formes derrière la science.','The numbers and shapes behind science.'],m:[["Formes et symétries","Shapes and symmetry",1],["Mesurer le monde : les unités","Measuring the world: units",1],["Fibonacci dans la nature","Fibonacci in nature",1],["Proportions et échelles","Proportions and scale",2],["Puissances de 10 : de l'atome à la galaxie","Powers of 10: from atom to galaxy",2],["Lire un graphique scientifique","Reading a science graph",2],["Probabilités et hasard","Probability and chance",2],["Moyenne et incertitude de mesure","Averages and measurement uncertainty",2],["Les fractales","Fractals",3],["Croissance exponentielle","Exponential growth",3],["Le nombre π","The number π",3],["Vecteurs et forces","Vectors and forces",3],["Coder une expérience","Coding an experiment",3]]},
+];
+
+/* ================= MISSIONS (playable) ================= */
+const MS={
+states:{lvl:1,ages:'ktl',th:0,lab:'states',title:["États de la matière","States of matter"],
+ intro:{k:["Tout autour de toi est fait de minuscules billes appelées molécules. Dans la glace, elles se tiennent serrées. Chauffe-les et regarde ce qui se passe !","Everything around you is made of tiny beads called molecules. In ice, they hold on tight. Heat them up and watch what happens!"],
+  t:["La matière existe sous trois états principaux : solide, liquide et gaz. Les molécules ne changent pas ; ce qui change, c'est leur agitation et leur organisation. La température mesure cette agitation.","Matter exists in three main states: solid, liquid and gas. The molecules don't change; their motion and arrangement do. Temperature measures that motion."],
+  l:["Le modèle particulaire relie la température à l'énergie cinétique moyenne des particules. Lors d'un changement d'état, l'énergie apportée rompt les interactions entre molécules. Observe comment l'organisation change à 0 °C et à 100 °C.","The particle model links temperature to the particles' average kinetic energy. During a change of state, the energy supplied breaks the interactions between molecules. Watch how the arrangement changes at 0 °C and 100 °C."]},
+ pred:{q:["Si tu chauffes de l'eau, que deviennent ses molécules ?","If you heat water, what happens to its molecules?"],o:[["Elles grossissent","They get bigger"],["Elles bougent plus vite","They move faster"],["Elles disparaissent","They disappear"]],c:1},
+ exp:{k:["Glace : les molécules sont rangées et vibrent sur place. Eau : elles glissent les unes sur les autres. Vapeur : elles filent dans tous les sens ! L'eau fond à 0 °C et bout à 100 °C.","Ice: molecules are lined up and wiggle in place. Water: they slide past each other. Steam: they zoom everywhere! Water melts at 0 °C and boils at 100 °C."],
+  t:["Solide : forme et volume propres, particules ordonnées. Liquide : volume propre mais forme du récipient, particules proches et désordonnées. Gaz : ni forme ni volume propres, particules éloignées et rapides. Fusion, solidification, vaporisation et liquéfaction sont des transformations physiques : aucune nouvelle substance n'apparaît.","Solid: fixed shape and volume, ordered particles. Liquid: fixed volume but takes the container's shape, close disordered particles. Gas: no fixed shape or volume, fast particles far apart. Melting, freezing, vaporisation and condensation are physical changes: no new substance forms."],
+  l:["Sous 1 atm, l'eau pure fond à 0 °C et bout à 100 °C. Pendant le changement d'état, la température reste sur un palier : l'énergie (chaleur latente ≈ 334 kJ/kg pour la fusion, ≈ 2 257 kJ/kg pour la vaporisation) rompt les liaisons hydrogène. La température d'ébullition dépend de la pression : environ 70 °C au sommet de l'Everest. (Le simulateur ne montre pas la durée du palier.)","At 1 atm, pure water melts at 0 °C and boils at 100 °C. During a change of state the temperature plateaus: the energy (latent heat ≈ 334 kJ/kg for melting, ≈ 2,257 kJ/kg for vaporisation) breaks hydrogen bonds. Boiling point depends on pressure: about 70 °C on top of Everest. (The simulator doesn't show how long the plateau lasts.)"]},
+ key:["La température mesure l'agitation des particules.","Temperature measures how much particles move."],
+ goals:[{k:'melt',a:'ktl',t:["Fais fondre la glace","Melt the ice"]},{k:'boil',a:'ktl',t:["Fais bouillir l'eau","Boil the water"]},{k:'cond',a:'ktl',t:["Retransforme la vapeur en liquide","Turn the steam back into liquid"]},{k:'frz',a:'ktl',t:["Recongèle l'eau","Freeze the water again"]},{k:'p0',a:'tl',t:["Règle le thermomètre exactement sur le point de fusion","Set the thermometer exactly to the melting point"]}],
+ quiz:[{a:'ktl',q:["À quelle température l'eau pure bout-elle au niveau de la mer ?","At what temperature does pure water boil at sea level?"],o:["0 °C","50 °C","100 °C"],c:2,w:["À la pression atmosphérique normale, l'eau bout à 100 °C.","At normal atmospheric pressure, water boils at 100 °C."]},
+  {a:'ktl',q:["Dans quel état les particules sont-elles les plus éloignées ?","In which state are particles farthest apart?"],o:[["Solide","Solid"],["Liquide","Liquid"],["Gaz","Gas"]],c:2,w:["Dans un gaz, les particules sont très éloignées et rapides.","In a gas, particles are far apart and fast."]},
+  {a:'k',q:["Quand la glace fond, elle devient…","When ice melts, it becomes…"],o:[["de l'eau liquide","liquid water"],["de la vapeur","steam"],["du sel","salt"]],c:0,w:["La fusion transforme le solide en liquide.","Melting turns a solid into a liquid."]},
+  {a:'tl',q:["La fusion de la glace est une transformation…","Melting ice is a…"],o:[["chimique","chemical change"],["physique","physical change"],["nucléaire","nuclear change"]],c:1,w:["Les molécules d'eau restent des molécules d'eau : c'est une transformation physique.","Water molecules stay water molecules: it's a physical change."]},
+  {a:'l',q:["Pendant l'ébullition à pression constante, la température de l'eau…","During boiling at constant pressure, the water's temperature…"],o:[["augmente","rises"],["reste constante","stays constant"],["diminue","drops"]],c:1,w:["L'énergie sert à rompre les interactions entre molécules : c'est le palier.","The energy breaks the bonds between molecules: that's the plateau."]},
+  {a:'l',q:["Au sommet de l'Everest, l'eau bout…","On top of Everest, water boils…"],o:[["au-dessus de 100 °C","above 100 °C"],["en dessous de 100 °C","below 100 °C"],["à 100 °C exactement","at exactly 100 °C"]],c:1,w:["La pression y est plus faible, donc l'eau bout vers 70 °C.","Pressure is lower there, so water boils at about 70 °C."]}],
+ src:["OpenStax, Chemistry 2e, chap. 10 — openstax.org","NIST Chemistry WebBook — Water / Eau","Fédération Wallonie-Bruxelles — Référentiel de Sciences (tronc commun)"]},
+atom:{lvl:1,ages:'ktl',th:0,lab:'atom',title:["Construis un atome","Build an atom"],
+ intro:{k:["Un atome, c'est comme un mini système solaire : au centre, un noyau de protons et de neutrons ; autour, des électrons qui tournent. Le nombre de protons décide de quel élément il s'agit !","An atom is like a tiny solar system: in the middle, a nucleus of protons and neutrons; around it, whizzing electrons. The number of protons decides which element it is!"],
+  t:["L'atome est formé d'un noyau, avec des protons positifs et des neutrons neutres, entouré d'électrons négatifs. Le numéro atomique Z, le nombre de protons, identifie l'élément. Un atome neutre a autant d'électrons que de protons.","An atom has a nucleus, with positive protons and neutral neutrons, surrounded by negative electrons. The atomic number Z, the number of protons, identifies the element. A neutral atom has as many electrons as protons."],
+  l:["Un nucléide a Z protons et A − Z neutrons. Des isotopes ont le même Z mais un A différent ; certains sont instables et se désintègrent. Un ion apparaît quand le nombre d'électrons diffère de Z. Les électrons sont dessinés selon le modèle de Bohr (couches 2, 8, 8…), une simplification du modèle quantique.","A nuclide has Z protons and A − Z neutrons. Isotopes share Z but differ in A; some are unstable and decay. An ion forms when the electron count differs from Z. Electrons are drawn with the Bohr model (shells 2, 8, 8…), a simplification of the quantum model."]},
+ pred:{q:["Qu'est-ce qui change l'élément chimique ?","What changes the chemical element?"],o:[["Ajouter un proton","Adding a proton"],["Ajouter un neutron","Adding a neutron"],["Ajouter un électron","Adding an electron"]],c:0},
+ exp:{k:["Les protons sont la carte d'identité de l'atome : 1 proton = hydrogène, 2 = hélium, 6 = carbone. Les électrons tournent autour, rangés par couches. Chaque atome neutre et stable que tu construis rejoint ta collection !","Protons are the atom's ID card: 1 proton = hydrogen, 2 = helium, 6 = carbon. Electrons circle around in shells. Every neutral, stable atom you build joins your collection!"],
+  t:["Z (protons) donne l'élément et sa place dans le tableau périodique. A = protons + neutrons donne le nombre de masse. Si l'atome gagne des électrons, il devient un ion négatif (anion) ; s'il en perd, un ion positif (cation). Le sodium perd facilement 1 électron : Na⁺.","Z (protons) gives the element and its place in the periodic table. A = protons + neutrons gives the mass number. Gaining electrons makes a negative ion (anion); losing them makes a positive ion (cation). Sodium easily loses 1 electron: Na⁺."],
+  l:["Le carbone 12 (6 p, 6 n) est stable ; le carbone 14 (6 p, 8 n) est radioactif (demi-vie ≈ 5 730 ans), base de la datation au radiocarbone. Pour les noyaux légers, la stabilité exige un rapport neutrons/protons proche de 1. La configuration des électrons externes explique la réactivité (règle de l'octet).","Carbon-12 (6 p, 6 n) is stable; carbon-14 (6 p, 8 n) is radioactive (half-life ≈ 5,730 years), the basis of radiocarbon dating. For light nuclei, stability needs a neutron/proton ratio close to 1. The outer-electron configuration explains reactivity (octet rule)."]},
+ key:["Le nombre de protons définit l'élément.","The number of protons defines the element."],
+ goals:[{k:'H',a:'ktl',t:["Construis un atome d'hydrogène neutre","Build a neutral hydrogen atom"]},{k:'He',a:'k',t:["Construis un hélium 4 neutre (2 p, 2 n)","Build a neutral helium-4 (2 p, 2 n)"]},{k:'C12',a:'ktl',t:["Construis un carbone 12 neutre","Build a neutral carbon-12"]},{k:'coll',a:'k',t:["Collectionne 5 éléments différents","Collect 5 different elements"]},{k:'Na',a:'tl',t:["Fabrique l'ion sodium Na⁺ (sodium 23)","Make the sodium ion Na⁺ (sodium-23)"]},{k:'C14',a:'l',t:["Fabrique un carbone 14 neutre (radioactif)","Make a neutral carbon-14 (radioactive)"]},{k:'O2',a:'l',t:["Fabrique l'ion oxyde O²⁻ (oxygène 16)","Make the oxide ion O²⁻ (oxygen-16)"]}],
+ quiz:[{a:'ktl',q:["Combien de protons possède un atome de carbone ?","How many protons does a carbon atom have?"],o:["2","6","12"],c:1,w:["Le carbone a Z = 6.","Carbon has Z = 6."]},
+  {a:'ktl',q:["Quelle particule a une charge négative ?","Which particle has a negative charge?"],o:[["Le proton","The proton"],["Le neutron","The neutron"],["L'électron","The electron"]],c:2,w:["L'électron est négatif, le proton positif, le neutron neutre.","The electron is negative, the proton positive, the neutron neutral."]},
+  {a:'k',q:["Où se trouvent les protons ?","Where are the protons?"],o:[["Dans le noyau","In the nucleus"],["Sur les couches autour","On the shells around"],["Partout","Everywhere"]],c:0,w:["Protons et neutrons forment le noyau.","Protons and neutrons make up the nucleus."]},
+  {a:'tl',q:["Un atome de sodium (Z = 11) avec 10 électrons est…","A sodium atom (Z = 11) with 10 electrons is…"],o:[["un ion Na⁺","a Na⁺ ion"],["un ion Na⁻","a Na⁻ ion"],["un isotope","an isotope"]],c:0,w:["11 charges + et 10 charges − : il reste une charge positive.","11 positive and 10 negative charges: one positive charge remains."]},
+  {a:'l',q:["Combien de neutrons dans le carbone 14 ?","How many neutrons in carbon-14?"],o:["6","8","14"],c:1,w:["A − Z = 14 − 6 = 8.","A − Z = 14 − 6 = 8."]},
+  {a:'l',q:["Deux isotopes d'un même élément ont…","Two isotopes of the same element have…"],o:[["le même nombre de neutrons","the same number of neutrons"],["le même nombre de protons","the same number of protons"],["la même masse","the same mass"]],c:1,w:["Même Z, nombre de neutrons différent.","Same Z, different neutron count."]}],
+ src:["IUPAC — Periodic Table of Elements — iupac.org","IAEA — Live Chart of Nuclides (isotopes stables)","OpenStax, Chemistry 2e, chap. 2"]},
+molecules:{lvl:1,ages:'ktl',th:0,lab:'molecules',title:["Kit moléculaire","Molecule kit"],
+ intro:{k:["Les atomes aiment se tenir la main ! Quand ils s'attachent, ils forment des molécules, comme l'eau que tu bois. Choisis tes atomes et assemble-les.","Atoms love holding hands! When they link up, they make molecules, like the water you drink. Pick your atoms and put them together."],
+  t:["Une molécule est un assemblage d'atomes reliés par des liaisons covalentes : deux atomes partagent une paire d'électrons. Chaque atome forme un nombre précis de liaisons : H en fait 1, O 2, N 3 et C 4.","A molecule is a group of atoms joined by covalent bonds: two atoms share a pair of electrons. Each atom forms a set number of bonds: H makes 1, O 2, N 3 and C 4."],
+  l:["La valence découle de la règle du duet (H) et de l'octet (C, N, O). La géométrie suit la théorie VSEPR : les doublets d'électrons se repoussent. Fais tourner chaque molécule pour observer sa forme réelle.","Valence follows the duet rule (H) and the octet rule (C, N, O). Geometry follows VSEPR theory: electron pairs repel each other. Spin each molecule to see its real shape."]},
+ pred:{q:["La molécule d'eau H₂O est-elle droite ou pliée ?","Is the water molecule H₂O straight or bent?"],o:[["Droite","Straight"],["Pliée en V","Bent, V-shaped"],["En triangle fermé","A closed triangle"]],c:1},
+ exp:{k:["L'hydrogène a 1 main, l'oxygène 2, l'azote 3 et le carbone 4. Une molécule est complète quand toutes les mains sont tenues ! L'eau, c'est 1 oxygène qui tient 2 hydrogènes.","Hydrogen has 1 hand, oxygen 2, nitrogen 3 and carbon 4. A molecule is complete when every hand is held! Water is 1 oxygen holding 2 hydrogens."],
+  t:["La formule brute indique les atomes : H₂O = 2 H + 1 O. Une liaison peut être simple, double (O=C=O dans le CO₂) ou triple (N≡N). La forme compte : l'eau, coudée, est polaire, ce qui explique qu'elle dissout le sel.","The molecular formula lists the atoms: H₂O = 2 H + 1 O. A bond can be single, double (O=C=O in CO₂) or triple (N≡N). Shape matters: bent water is polar, which is why it dissolves salt."],
+  l:["Méthane tétraédrique (109,5°), ammoniac pyramidal (≈ 107°), eau coudée (104,5°), CO₂ linéaire (180°). Dans l'eau, les deux doublets non liants de l'oxygène referment l'angle. L'électronégativité de O (3,44) dépasse celle de H (2,20) : les liaisons sont polaires et, l'eau étant coudée, la molécule a un moment dipolaire. Dans le CO₂ linéaire, les dipôles s'annulent : il est apolaire.","Methane is tetrahedral (109.5°), ammonia trigonal pyramidal (≈ 107°), water bent (104.5°), CO₂ linear (180°). In water, oxygen's two lone pairs close the angle. Oxygen's electronegativity (3.44) exceeds hydrogen's (2.20): the bonds are polar and, since water is bent, the molecule has a dipole moment. In linear CO₂ the dipoles cancel: it is non-polar."]},
+ key:["Chaque atome forme un nombre précis de liaisons.","Each atom forms a set number of bonds."],
+ goals:[{k:'H2O',a:'ktl',t:["Assemble une molécule d'eau H₂O","Build a water molecule H₂O"]},{k:'O2',a:'k',t:["Assemble le dioxygène O₂ que tu respires","Build the oxygen O₂ you breathe"]},{k:'CO2',a:'ktl',t:["Assemble le dioxyde de carbone CO₂","Build carbon dioxide CO₂"]},{k:'CH4',a:'ktl',t:["Assemble le méthane CH₄","Build methane CH₄"]},{k:'NH3',a:'tl',t:["Assemble l'ammoniac NH₃","Build ammonia NH₃"]},{k:'N2',a:'l',t:["Assemble le diazote N₂ (triple liaison)","Build nitrogen N₂ (triple bond)"]}],
+ quiz:[{a:'ktl',q:["Combien d'atomes d'hydrogène dans H₂O ?","How many hydrogen atoms in H₂O?"],o:["1","2","3"],c:1,w:["Le petit 2 indique deux atomes d'hydrogène.","The small 2 means two hydrogen atoms."]},
+  {a:'ktl',q:["Combien de liaisons un atome de carbone forme-t-il ?","How many bonds does a carbon atom form?"],o:["2","3","4"],c:2,w:["Le carbone est tétravalent : 4 liaisons.","Carbon is tetravalent: 4 bonds."]},
+  {a:'k',q:["Quelle molécule respirons-nous pour vivre ?","Which molecule do we breathe in to live?"],o:[["Le dioxygène O₂","Oxygen O₂"],["Le méthane CH₄","Methane CH₄"],["L'ammoniac NH₃","Ammonia NH₃"]],c:0,w:["Nos cellules utilisent le dioxygène de l'air.","Our cells use the oxygen in the air."]},
+  {a:'tl',q:["Dans le CO₂, les liaisons C–O sont…","In CO₂, the C–O bonds are…"],o:[["simples","single"],["doubles","double"],["triples","triple"]],c:1,w:["O=C=O : deux doubles liaisons.","O=C=O: two double bonds."]},
+  {a:'l',q:["Quel est l'angle H–C–H du méthane ?","What is the H–C–H angle in methane?"],o:["90°",["104,5°","104.5°"],["109,5°","109.5°"]],c:2,w:["Géométrie tétraédrique : 109,5°.","Tetrahedral geometry: 109.5°."]},
+  {a:'l',q:["Pourquoi le CO₂ est-il apolaire ?","Why is CO₂ non-polar?"],o:[["Ses liaisons sont apolaires","Its bonds are non-polar"],["Sa forme linéaire annule les dipôles","Its linear shape cancels the dipoles"],["Il n'a pas d'électrons","It has no electrons"]],c:1,w:["Les deux dipôles C=O sont opposés et s'annulent.","The two C=O dipoles point opposite ways and cancel."]}],
+ src:["IUPAC Gold Book — covalent bond","OpenStax, Chemistry 2e, chap. 7 (VSEPR)","CRC Handbook of Chemistry and Physics — géométries moléculaires"]},
+ph:{lvl:1,ages:'ktl',th:0,lab:'ph',title:["Acide ou basique ?","Acid or base?"],
+ intro:{k:["Le jus de chou rouge est un détective magique : il change de couleur selon ce qu'on lui ajoute ! Rouge pour les acides, vert pour les basiques. Verse et observe.","Red cabbage juice is a magic detective: it changes colour depending on what you add! Red for acids, green for bases. Pour and watch."],
+  t:["Le pH mesure l'acidité d'une solution sur une échelle de 0 à 14 : en dessous de 7, acide ; 7, neutre ; au-dessus de 7, basique. Le jus de chou rouge contient des anthocyanes, des pigments qui changent de couleur avec le pH.","pH measures how acidic a solution is on a 0–14 scale: below 7 is acidic, 7 is neutral, above 7 is basic. Red cabbage juice contains anthocyanins, pigments that change colour with pH."],
+  l:["pH = −log[H₃O⁺] : une unité de pH correspond à un facteur 10. Le simulateur calcule le pH des mélanges en résolvant l'électroneutralité avec les constantes d'acidité (acide acétique pKa 4,76 ; couple CO₂/HCO₃⁻ pKa 6,35). Cherche l'effet tampon.","pH = −log[H₃O⁺]: one pH unit is a factor of 10. The simulator computes mixture pH by solving the charge balance with acidity constants (acetic acid pKa 4.76; CO₂/HCO₃⁻ pKa 6.35). Look for the buffer effect."]},
+ pred:{q:["De quelle couleur devient le chou rouge avec du jus de citron ?","What colour does red cabbage turn with lemon juice?"],o:[["Rouge-rose","Red-pink"],["Vert","Green"],["Il ne change pas","No change"]],c:0},
+ exp:{k:["Citron, vinaigre et soda sont acides : le chou devient rouge ou rose. Le savon et l'eau de Javel sont basiques : il devient vert ou jaune. L'eau pure est neutre : bleu-violet. Attention : dans la vraie vie, on ne mélange jamais de produits ménagers !","Lemon, vinegar and soda are acidic: the cabbage turns red or pink. Soap and bleach are basic: it turns green or yellow. Pure water is neutral: blue-violet. Careful: in real life, never mix cleaning products!"],
+  t:["Un acide et une base peuvent se neutraliser. Vinaigre et bicarbonate : l'acide acétique réagit avec l'ion hydrogénocarbonate, du CO₂ se forme (les bulles !) et le pH remonte vers la neutralité. Ne jamais mélanger eau de Javel et acide : cela libère du chlore toxique.","Acids and bases can neutralise each other. Vinegar and baking soda: acetic acid reacts with hydrogen carbonate, CO₂ forms (the bubbles!) and pH climbs toward neutral. Never mix bleach with an acid: it releases toxic chlorine gas."],
+  l:["CH₃COOH + HCO₃⁻ → CH₃COO⁻ + H₂O + CO₂. Un mélange d'un acide faible et de sa base conjuguée résiste aux variations de pH (solution tampon) : pH ≈ pKa + log([base]/[acide]) (Henderson–Hasselbalch). Le sang est tamponné à pH ≈ 7,4 par le couple CO₂/HCO₃⁻.","CH₃COOH + HCO₃⁻ → CH₃COO⁻ + H₂O + CO₂. A mix of a weak acid and its conjugate base resists pH changes (a buffer): pH ≈ pKa + log([base]/[acid]) (Henderson–Hasselbalch). Blood is buffered at pH ≈ 7.4 by the CO₂/HCO₃⁻ pair."]},
+ key:["pH < 7 acide · 7 neutre · > 7 basique.","pH < 7 acidic · 7 neutral · > 7 basic."],
+ goals:[{k:'acid',a:'ktl',t:["Avec l'indicateur, trouve une substance acide","Using the indicator, find an acidic substance"]},{k:'base',a:'ktl',t:["Avec l'indicateur, trouve une substance basique","Using the indicator, find a basic substance"]},{k:'neutral',a:'ktl',t:["Neutralise un acide : pH entre 6,5 et 7,5","Neutralise an acid: pH between 6.5 and 7.5"]},{k:'buffer',a:'l',t:["Prépare un tampon vinaigre + bicarbonate à pH 4,5–5,2","Make a vinegar + baking soda buffer at pH 4.5–5.2"]}],
+ quiz:[{a:'ktl',q:["Quel est le pH d'une solution neutre ?","What is the pH of a neutral solution?"],o:["0","7","14"],c:1,w:["7 est le milieu de l'échelle : ni acide ni basique.","7 is the middle of the scale: neither acidic nor basic."]},
+  {a:'ktl',q:["Le jus de citron est…","Lemon juice is…"],o:[["acide","acidic"],["neutre","neutral"],["basique","basic"]],c:0,w:["Son pH est d'environ 2.","Its pH is about 2."]},
+  {a:'k',q:["Avec un produit basique, le chou rouge devient…","With a basic product, red cabbage turns…"],o:[["rouge","red"],["vert","green"],["noir","black"]],c:1,w:["Bleu-vert puis vert et jaune quand c'est très basique.","Blue-green, then green and yellow when very basic."]},
+  {a:'tl',q:["Les bulles du mélange vinaigre + bicarbonate sont du…","The bubbles from vinegar + baking soda are…"],o:[["dioxygène","oxygen"],["dioxyde de carbone","carbon dioxide"],["dihydrogène","hydrogen"]],c:1,w:["La réaction libère du CO₂.","The reaction releases CO₂."]},
+  {a:'tl',q:["Pourquoi ne jamais mélanger eau de Javel et acide ?","Why never mix bleach and acid?"],o:[["Ça fait des bulles","It fizzes"],["Ça libère du chlore toxique","It releases toxic chlorine"],["Ça devient neutre","It turns neutral"]],c:1,w:["L'hypochlorite et l'acide produisent du dichlore, un gaz toxique.","Hypochlorite and acid produce chlorine, a toxic gas."]},
+  {a:'l',q:["Une solution à pH 3 contient combien de fois plus d'ions H₃O⁺ qu'une solution à pH 5 ?","A pH 3 solution has how many times more H₃O⁺ than a pH 5 solution?"],o:["2","20","100"],c:2,w:["2 unités de pH = 10² = 100.","2 pH units = 10² = 100."]}],
+ src:["OpenStax, Chemistry 2e, chap. 14 (acides et bases)","IUPAC — Measurement of pH, definitions (2002)","Royal Society of Chemistry — Red cabbage indicator — edu.rsc.org"]},
+lavoisier:{lvl:2,ages:'ktl',th:0,lab:'lavoisier',title:["Rien ne se perd","Nothing is lost"],
+ intro:{k:["Si on mélange du vinaigre et du bicarbonate sur une balance, est-ce que le poids change ? Antoine Lavoisier, un grand chimiste, s'est posé la question il y a plus de 200 ans. À toi de tester !","If you mix vinegar and baking soda on a scale, does the weight change? Antoine Lavoisier, a great chemist, asked this over 200 years ago. Your turn to test it!"],
+  t:["Lors d'une transformation chimique, les atomes se réarrangent pour former de nouvelles substances. Lavoisier a montré, en pesant précisément des réactions en récipient fermé, que la masse totale se conserve.","In a chemical change, atoms rearrange to form new substances. By carefully weighing reactions in sealed vessels, Lavoisier showed that total mass is conserved."],
+  l:["NaHCO₃ + CH₃COOH → CH₃COONa + H₂O + CO₂. Compare un système fermé et un système ouvert, puis relie la masse perdue à la quantité de matière de gaz produite.","NaHCO₃ + CH₃COOH → CH₃COONa + H₂O + CO₂. Compare a closed and an open system, then link the mass lost to the amount of gas produced."]},
+ pred:{q:["Flacon ouvert : après la réaction, la balance indiquera…","Open flask: after the reaction, the scale will show…"],o:[["plus","more"],["la même masse","the same mass"],["moins","less"]],c:2},
+ exp:{k:["Dans le flacon fermé, le gaz ne peut pas sortir : la masse ne bouge pas. Dans le flacon ouvert, les bulles de gaz s'envolent et emportent un peu de masse. Rien ne disparaît vraiment : le gaz est juste parti dans l'air !","In the sealed flask, the gas can't escape: the mass stays the same. In the open flask, gas bubbles fly away and take some mass with them. Nothing really vanishes: the gas just went into the air!"],
+  t:["« Rien ne se perd, rien ne se crée, tout se transforme » (formule attribuée à Lavoisier). Les atomes des réactifs se retrouvent tous dans les produits. Pour vérifier la conservation de la masse, il faut un système fermé ; sinon, on oublie de peser les gaz.","'Nothing is lost, nothing is created, everything is transformed' (saying attributed to Lavoisier). All the reactant atoms end up in the products. To check mass conservation you need a closed system; otherwise you forget to weigh the gases."],
+  l:["1,00 g de NaHCO₃ (M = 84,0 g/mol) correspond à 0,0119 mol ; il libère au plus 0,0119 mol de CO₂ (M = 44,0 g/mol), soit 0,524 g. En système ouvert, ce gaz s'échappe et la balance affiche 0,524 g de moins. En système fermé, la masse est constante mais la pression monte (pV = nRT).","1.00 g of NaHCO₃ (M = 84.0 g/mol) is 0.0119 mol; it releases at most 0.0119 mol of CO₂ (M = 44.0 g/mol), i.e. 0.524 g. In an open system the gas escapes and the scale reads 0.524 g less. In a closed system the mass stays constant but the pressure rises (pV = nRT)."]},
+ key:["En système fermé, la masse totale se conserve.","In a closed system, total mass is conserved."],
+ goals:[{k:'closed',a:'ktl',t:["Lance la réaction en flacon fermé","Run the reaction in a sealed flask"]},{k:'open',a:'ktl',t:["Lance la réaction en flacon ouvert","Run the reaction in an open flask"]},{k:'read',a:'tl',t:["Mesure la masse de gaz perdue à la fin de la réaction ouverte","Measure the gas mass lost at the end of the open reaction"]}],
+ quiz:[{a:'ktl',q:["Flacon fermé : après la réaction, la masse est…","Sealed flask: after the reaction, the mass is…"],o:[["plus grande","larger"],["identique","the same"],["plus petite","smaller"]],c:1,w:["Rien n'entre ni ne sort : la masse se conserve.","Nothing gets in or out: mass is conserved."]},
+  {a:'ktl',q:["Pourquoi la masse baisse-t-elle en flacon ouvert ?","Why does the mass drop in the open flask?"],o:[["Le gaz s'échappe","Gas escapes"],["Les atomes sont détruits","Atoms are destroyed"],["La balance se trompe","The scale is wrong"]],c:0,w:["Le CO₂ part dans l'air de la pièce.","The CO₂ goes into the room's air."]},
+  {a:'k',q:["Qui a montré que « rien ne se perd » ?","Who showed that 'nothing is lost'?"],o:["Lavoisier","Einstein","Newton"],c:0,w:["Antoine Lavoisier, chimiste français du XVIIIe siècle.","Antoine Lavoisier, an 18th-century French chemist."]},
+  {a:'tl',q:["Dans une réaction chimique, les atomes…","In a chemical reaction, atoms…"],o:[["disparaissent","disappear"],["se réarrangent","rearrange"],["changent d'élément","change element"]],c:1,w:["Les liaisons changent, les atomes restent.","Bonds change, atoms stay."]},
+  {a:'l',q:["Masse de CO₂ libérée par 1,00 g de NaHCO₃ (réaction totale) ?","Mass of CO₂ released by 1.00 g of NaHCO₃ (complete reaction)?"],o:[["0,262 g","0.262 g"],["0,524 g","0.524 g"],["1,00 g","1.00 g"]],c:1,w:["(1,00 / 84,0) × 44,0 = 0,524 g.","(1.00 / 84.0) × 44.0 = 0.524 g."]}],
+ src:["A.-L. Lavoisier, Traité élémentaire de chimie, 1789","OpenStax, Chemistry 2e, chap. 4 (stœchiométrie)","IUPAC — Standard atomic weights"]},
+equations:{lvl:2,ages:'tl',th:0,lab:'equations',title:["Équilibre les réactions","Balance the reactions"],
+ intro:{k:["",""],t:["Une équation chimique décrit une réaction. Comme les atomes ne disparaissent pas, il faut le même nombre de chaque sorte d'atome à gauche et à droite. Ajuste les coefficients !","A chemical equation describes a reaction. Since atoms don't vanish, each kind of atom must appear the same number of times on both sides. Adjust the coefficients!"],
+  l:["Équilibrer une équation, c'est appliquer la conservation des éléments. Les coefficients stœchiométriques, les plus petits entiers possibles, donnent aussi les proportions en moles.","Balancing an equation applies conservation of elements. The stoichiometric coefficients, the smallest whole numbers, also give the mole ratios."]},
+ pred:{q:["Pour H₂ + O₂ → H₂O, combien faut-il de molécules d'eau ?","For H₂ + O₂ → H₂O, how many water molecules are needed?"],o:["1","2","3"],c:1},
+ exp:{k:["",""],t:["On ne change jamais les indices (le 2 de H₂O) : cela changerait la substance ! On ajuste seulement les coefficients devant les formules. Astuce : commence par l'élément qui apparaît le moins souvent, garde O et H pour la fin.","Never change the subscripts (the 2 in H₂O): that would change the substance! Only adjust the coefficients in front of the formulas. Tip: start with the element that appears least often, leave O and H for last."],
+  l:["Méthode : équilibrer C, puis H, puis O. Combustion du propane : C₃H₈ + 5 O₂ → 3 CO₂ + 4 H₂O. Ces rapports servent aux calculs de masse : 44 g de propane (1 mol) consomment 160 g de dioxygène (5 mol).","Method: balance C, then H, then O. Propane combustion: C₃H₈ + 5 O₂ → 3 CO₂ + 4 H₂O. These ratios drive mass calculations: 44 g of propane (1 mol) uses 160 g of oxygen (5 mol)."]},
+ key:["Autant d'atomes de chaque sorte avant et après.","The same number of each kind of atom before and after."],
+ goals:[{k:'r0',a:'tl',t:["Équilibre la formation de l'eau","Balance the formation of water"]},{k:'r1',a:'tl',t:["Équilibre la combustion du méthane","Balance the combustion of methane"]},{k:'r2',a:'tl',t:["Équilibre la synthèse de l'ammoniac","Balance the synthesis of ammonia"]},{k:'r3',a:'tl',t:["Équilibre la rouille du fer","Balance the rusting of iron"]},{k:'r4',a:'l',t:["Équilibre la combustion du propane","Balance the combustion of propane"]}],
+ quiz:[{a:'tl',q:["Pour équilibrer une équation, on modifie…","To balance an equation, you change…"],o:[["les indices","the subscripts"],["les coefficients","the coefficients"],["les deux","both"]],c:1,w:["Changer un indice changerait la substance.","Changing a subscript would change the substance."]},
+  {a:'tl',q:["N₂ + 3 H₂ → ? NH₃","N₂ + 3 H₂ → ? NH₃"],o:["1","2","3"],c:1,w:["2 N et 6 H de chaque côté.","2 N and 6 H on each side."]},
+  {a:'tl',q:["CH₄ + 2 O₂ → CO₂ + ? H₂O","CH₄ + 2 O₂ → CO₂ + ? H₂O"],o:["1","2","4"],c:1,w:["4 H à gauche, donc 2 H₂O.","4 H on the left, so 2 H₂O."]},
+  {a:'l',q:["Combien de moles de O₂ pour brûler 2 mol de C₃H₈ ?","How many moles of O₂ to burn 2 mol of C₃H₈?"],o:["5","10","3"],c:1,w:["Rapport 1 : 5, donc 2 × 5 = 10.","Ratio 1 : 5, so 2 × 5 = 10."]}],
+ src:["OpenStax, Chemistry 2e, chap. 4","IUPAC Green Book — Quantities, Units and Symbols","Fédération Wallonie-Bruxelles — Référentiel de Sciences"]}
+};
+const METHOD=[["Modèle 5E (Engage, Explore, Explain, Elaborate, Evaluate) — Bybee et al., BSCS, 2006","5E model (Engage, Explore, Explain, Elaborate, Evaluate) — Bybee et al., BSCS, 2006"],["Prédire → Observer → Expliquer — White & Gunstone, Probing Understanding, 1992","Predict → Observe → Explain — White & Gunstone, Probing Understanding, 1992"],["Effet test (retrieval practice) — Roediger & Karpicke, Psychological Science, 2006","Testing effect (retrieval practice) — Roediger & Karpicke, Psychological Science, 2006"],["Répétition espacée (boîtes de Leitner) — Cepeda et al., Psychological Bulletin, 2006","Spaced repetition (Leitner boxes) — Cepeda et al., Psychological Bulletin, 2006"],["Simulations interactives — principes de conception PhET, University of Colorado Boulder","Interactive simulations — PhET design principles, University of Colorado Boulder"],["Double codage image + parole — Mayer, Multimedia Learning, 2009","Dual coding, image + speech — Mayer, Multimedia Learning, 2009"]];
+
+/* ================= GALAXY ================= */
+const G={scene:new THREE.Scene(),cam:new THREE.PerspectiveCamera(50,1,.1,4000),pl:[],t:0,focus:-1,tw:null,shoot:[]};
+G.scene.background=new THREE.Color(0x03050f);G.scene.add(G.cam);G.cam.position.set(0,10,24);
+const gc=new OrbitControls(G.cam,cvs);gc.enableDamping=true;gc.enablePan=false;gc.minDistance=2.5;gc.maxDistance=60;gc.autoRotate=true;gc.autoRotateSpeed=.3;
+gc.addEventListener('start',()=>{G.tw=null});
+const addSprite=(par,col,s,pos)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(col),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));sp.scale.set(s,s,1);if(pos)sp.position.copy(pos);par.add(sp);return sp};
+{
+ /* star field */
+ const n=5000,p=new Float32Array(n*3),c=new Float32Array(n*3),r=rng(7);
+ for(let i=0;i<n;i++){const u=r()*2-1,th=r()*6.283,rad=200+r()*700,s=Math.sqrt(1-u*u);p.set([rad*s*Math.cos(th),rad*u*.7,rad*s*Math.sin(th)],i*3);const col=new THREE.Color().setHSL(.55+r()*.15,.5,.65+r()*.35).multiplyScalar(.7+r()*.6);c.set([col.r,col.g,col.b],i*3)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+ G.scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:1.7,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.95})));
+ [['rgba(120,80,255,.3)',new V3(-160,40,-260),300],['rgba(255,80,160,.22)',new V3(220,-30,-200),240],['rgba(40,200,255,.2)',new V3(0,90,-320),320],['rgba(255,150,60,.12)',new V3(260,120,80),260]].forEach(([col,pos,s])=>addSprite(G.scene,col,s,pos));
+ /* distant spiral galaxy */
+ const sg=new THREE.Group();sg.position.set(-330,130,-640);sg.rotation.set(1.05,.3,.35);G.scene.add(sg);
+ const n2=16000,p2=new Float32Array(n2*3),c2=new Float32Array(n2*3),r2=rng(5),core=new THREE.Color(0xffe3a8),a1=new THREE.Color(0x6aa8ff),a2=new THREE.Color(0xff7ac8);
+ for(let i=0;i<n2;i++){const arm=i%3,rr=Math.pow(r2(),1.8)*140+2,ang=rr*.045+arm*2.094+(r2()-.5)*(.9-rr/220),sp=6+rr*.08;p2.set([Math.cos(ang)*rr+(r2()-.5)*sp,(r2()-.5)*(6*Math.exp(-rr/40)+1),Math.sin(ang)*rr+(r2()-.5)*sp],i*3);const col=core.clone().lerp(arm?a1:a2,Math.min(1,rr/70)).multiplyScalar(.55+r2()*.6);c2.set([col.r,col.g,col.b],i*3)}
+ const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.BufferAttribute(p2,3));g2.setAttribute('color',new THREE.BufferAttribute(c2,3));
+ G.spiral=new THREE.Points(g2,new THREE.PointsMaterial({size:1.4,sizeAttenuation:false,vertexColors:true,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));sg.add(G.spiral);addSprite(sg,'rgba(255,225,160,.45)',55);
+ /* living sun */
+ G.sunMat=new THREE.ShaderMaterial({uniforms:{t:{value:0}},vertexShader:`varying vec3 vP;varying vec3 vN;varying vec3 vV;void main(){vP=position;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform float t;varying vec3 vP;varying vec3 vN;varying vec3 vV;
+float h(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float v=0.,a=.5;for(int k=0;k<5;k++){v+=a*n3(p);p*=2.03;a*=.5;}return v;}
+void main(){vec3 p=normalize(vP)*2.2;float f=fbm(p+vec3(0.,t*.12,t*.05));f=fbm(p*1.6+f*2.2-vec3(t*.07));vec3 c=mix(vec3(.95,.28,.02),vec3(1.,.82,.35),smoothstep(.25,.75,f));c+=pow(smoothstep(.55,.9,f),2.)*vec3(1.,.95,.7);float rim=pow(1.-max(dot(normalize(vN),vV),0.),2.5);c+=rim*vec3(1.,.45,.1)*1.5;gl_FragColor=vec4(c*1.7,1.);}`});
+ G.scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.5,64,48),G.sunMat));
+ addSprite(G.scene,'rgba(255,200,90,.95)',9);addSprite(G.scene,'rgba(255,120,40,.35)',22);
+ G.scene.add(new THREE.PointLight(0xfff0d0,4.2,0,0));G.scene.add(new THREE.AmbientLight(0x8090ff,.32));
+ /* planets */
+ THEMES.forEach((th,i)=>{
+  const R=4.6+i*1.38,size=.55+((i*37)%5)*.09;
+  G.scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:160},(_,k)=>new V3(Math.cos(k/160*6.283)*R,0,Math.sin(k/160*6.283)*R))),new THREE.LineBasicMaterial({color:th.c,transparent:true,opacity:.2})));
+  const c=document.createElement('canvas');c.width=1024;c.height=512;const x=c.getContext('2d');const base=new THREE.Color(th.c);const r=rng(11+i*13);
+  x.fillStyle='#'+base.clone().multiplyScalar(.5).getHexString();x.fillRect(0,0,1024,512);
+  if(i%3===1){for(let y=0;y<512;y+=4){const l=(Math.sin(y*.035+r()*1.5)*.15)+(r()-.5)*.06;x.fillStyle=base.clone().offsetHSL((r()-.5)*.03,0,l).getStyle();x.fillRect(0,y,1024,4)}for(let k=0;k<6;k++){x.globalAlpha=.5;x.fillStyle=base.clone().offsetHSL(.02,0,.2).getStyle();x.beginPath();x.ellipse(r()*1024,120+r()*280,30+r()*50,14+r()*16,0,0,6.3);x.fill()}x.globalAlpha=1}
+  else{for(let k=0;k<520;k++){x.globalAlpha=.22+r()*.4;x.fillStyle=base.clone().offsetHSL((r()-.5)*.06,(r()-.5)*.2,(r()-.5)*.32).getStyle();x.beginPath();x.ellipse(r()*1024,r()*512,6+r()*90,5+r()*44,r()*3,0,6.3);x.fill()}x.globalAlpha=1}
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+  const grp=new THREE.Group();
+  const m=new THREE.Mesh(new THREE.SphereGeometry(1,64,48),new THREE.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:1.5,roughness:.82,emissive:base,emissiveIntensity:.07}));m.userData.i=i;grp.add(m);
+  const atm=new THREE.Mesh(new THREE.SphereGeometry(1,48,32),fresnelMat(th.c,3.4,1.25));atm.scale.setScalar(1.1);grp.add(atm);
+  const emb=new THREE.Group();grp.add(emb);let clouds=null;
+  const basic=col=>new THREE.MeshBasicMaterial({color:col});
+  if(th.id==='chem'){const a=new THREE.Group();const nu=new THREE.Mesh(sphG,basic(0xffffff));nu.scale.setScalar(.09);a.add(nu);for(let k=0;k<3;k++){const t=new THREE.Mesh(new THREE.TorusGeometry(.34,.014,6,48),basic(0x8ffff3));t.rotation.set(k*1.05,k*.7,0);a.add(t)}a.position.set(2,0,0);emb.add(a)}
+  else if(th.id==='elec'){const t=new THREE.Mesh(new THREE.TorusGeometry(1.5,.03,8,128),basic(0xfff0a0));t.rotation.x=Math.PI/2;emb.add(t);const s=new THREE.Mesh(sphG,basic(0xffffff));s.scale.setScalar(.07);s.position.set(1.5,0,0);emb.add(s)}
+  else if(th.id==='light'){[0xff3b3b,0xff9f1a,0xffe81a,0x3bff6a,0x3b9bff,0x8a3bff].forEach((col,k)=>{const t=new THREE.Mesh(new THREE.TorusGeometry(1.42+k*.07,.013,6,128),basic(col));t.rotation.x=1.25;emb.add(t)})}
+  else if(th.id==='life'){const hx=new THREE.Group();const m1=basic(0x8dffb0),m2=basic(0x7fd8ff);for(let k=0;k<30;k++){const t=k/30*Math.PI*4,y=k*.045-.67;[[0,m1],[Math.PI,m2]].forEach(([s,mm])=>{const b=new THREE.Mesh(sphG,mm);b.scale.setScalar(.045);b.position.set(Math.cos(t+s)*.2,y,Math.sin(t+s)*.2);hx.add(b)})}hx.position.set(2.1,0,0);emb.add(hx)}
+  else if(th.id==='earth'){const cc=document.createElement('canvas');cc.width=512;cc.height=256;const cx=cc.getContext('2d');const rr=rng(77);for(let k=0;k<160;k++){cx.globalAlpha=.08+rr()*.25;cx.fillStyle='#fff';cx.beginPath();cx.ellipse(rr()*512,30+rr()*196,10+rr()*50,4+rr()*12,0,0,6.3);cx.fill()}const ct=new THREE.CanvasTexture(cc);clouds=new THREE.Mesh(new THREE.SphereGeometry(1.03,48,32),new THREE.MeshStandardMaterial({map:ct,transparent:true,depthWrite:false}));grp.add(clouds);const moon=new THREE.Mesh(sphG,M(0xcfcfcf,{roughness:1}));moon.scale.setScalar(.2);moon.position.set(2,.2,0);emb.add(moon)}
+  else if(th.id==='math'){const ico=new THREE.Mesh(new THREE.IcosahedronGeometry(.34,0),new THREE.MeshBasicMaterial({color:0xece4ff,wireframe:true}));ico.position.set(2,0,0);emb.add(ico);G.ico=ico}
+  else{const moon=new THREE.Mesh(sphG,M(0xbdbdbd,{roughness:1}));moon.scale.setScalar(.22);moon.position.set(1.9,.25,0);emb.add(moon)}
+  if(i===4||i===7){const rg=new THREE.Mesh(new THREE.RingGeometry(1.4,2.15,96),new THREE.MeshBasicMaterial({color:th.c,transparent:true,opacity:.4,side:THREE.DoubleSide}));rg.rotation.x=1.2;grp.add(rg)}
+  grp.scale.setScalar(size);G.scene.add(grp);
+  G.pl.push({grp,mesh:m,R,a:i*2.4,sp:.09/(1+i*.28),emb,clouds});
+ });
+ /* asteroid belt */
+ const nb=420,bm=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x8a8070,roughness:1,flatShading:true}),nb),dm=new THREE.Object3D(),rb=rng(99);
+ for(let i=0;i<nb;i++){const a=rb()*6.283,R=9.43+(rb()-.5)*.6;dm.position.set(Math.cos(a)*R,(rb()-.5)*.25,Math.sin(a)*R);dm.rotation.set(rb()*3,rb()*3,rb()*3);dm.scale.set(.03+rb()*.06,.03+rb()*.05,.03+rb()*.05);dm.updateMatrix();bm.setMatrixAt(i,dm.matrix)}
+ G.belt=bm;G.scene.add(bm);
+ /* selection halo */
+ const hc=document.createElement('canvas');hc.width=hc.height=256;const hx2=hc.getContext('2d');const hg=hx2.createRadialGradient(128,128,70,128,128,128);hg.addColorStop(0,'rgba(255,255,255,0)');hg.addColorStop(.7,'rgba(255,255,255,.9)');hg.addColorStop(.78,'rgba(255,255,255,.15)');hg.addColorStop(1,'rgba(255,255,255,0)');hx2.fillStyle=hg;hx2.fillRect(0,0,256,256);
+ G.halo=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(hc),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.32}));G.halo.visible=false;G.scene.add(G.halo);
+ $('labels').innerHTML=THEMES.map((th,i)=>`<button class="plab" data-i="${i}"><i style="background:${th.c}"></i><span></span><small></small></button>`).join('');
+ $('labels').addEventListener('click',e=>{const b=e.target.closest('.plab');if(b)focusPlanet(+b.dataset.i)});
+}
+/* hyperspace */
+const WARP={t:-1,dur:2.6,s:[]};
+{const n=700,pos=new Float32Array(n*6),col=new Float32Array(n*6),r=rng(3);for(let i=0;i<n;i++){const a=r()*6.283,rad=1.5+r()*26;WARP.s.push({x:Math.cos(a)*rad,y:Math.sin(a)*rad,z:-r()*220});const c=new THREE.Color().setHSL(.55+r()*.2,.8,.75);col.set([c.r*1.6,c.g*1.6,c.b*1.6,c.r*.05,c.g*.05,c.b*.05],i*6)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));WARP.l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));WARP.l.frustumCulled=false;WARP.l.visible=false;G.cam.add(WARP.l)}
+const WFROM=new V3(0,70,190),WTO=new V3(0,10,24);
+function warp(d){WARP.t=0;WARP.dur=d;WARP.l.visible=true;G.tw=null;G.focus=-1;gc.autoRotate=true;G.cam.position.copy(WFROM);gc.target.set(0,0,0);whoosh(d)}
+function warpUpdate(dt){WARP.t+=dt;const u=Math.min(1,WARP.t/WARP.dur);const sp=Math.sin(Math.PI*Math.min(1,u*1.15))*260+20,len=sp*.09,a=WARP.l.geometry.attributes.position.array;
+ WARP.s.forEach((s,i)=>{s.z+=sp*dt;if(s.z>2)s.z-=220;a[i*6]=s.x;a[i*6+1]=s.y;a[i*6+2]=s.z;a[i*6+3]=s.x;a[i*6+4]=s.y;a[i*6+5]=s.z-len});WARP.l.geometry.attributes.position.needsUpdate=true;WARP.l.material.opacity=1-Math.pow(u,4);
+ const k=1-Math.pow(1-u,3);G.cam.position.lerpVectors(WFROM,WTO,k);G.cam.fov=50+55*Math.sin(Math.PI*u)*(1-u*.3);G.cam.updateProjectionMatrix();G.cam.lookAt(0,0,0);
+ if(u>=1){WARP.t=-1;WARP.l.visible=false;G.cam.fov=50;G.cam.updateProjectionMatrix();gc.update()}}
+function shootUpdate(dt){if(Q.bloom&&Math.random()<dt*.3&&G.shoot.length<3){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array([1.5,1.5,1.5,0,0,0]),3));const l=new THREE.Line(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending}));l.frustumCulled=false;G.scene.add(l);G.shoot.push({l,p:new V3((Math.random()-.5)*300,60+Math.random()*80,-150-Math.random()*150),v:new V3(-80-Math.random()*80,-40-Math.random()*30,(Math.random()-.5)*40),t:0})}
+ G.shoot=G.shoot.filter(s=>{s.t+=dt;s.p.addScaledVector(s.v,dt);const a=s.l.geometry.attributes.position.array,tl=s.p.clone().addScaledVector(s.v,-.14);a.set([s.p.x,s.p.y,s.p.z,tl.x,tl.y,tl.z]);s.l.geometry.attributes.position.needsUpdate=true;s.l.material.opacity=1-s.t/1.2;if(s.t>1.2){G.scene.remove(s.l);s.l.geometry.dispose();return false}return true})}
+function playableCount(th){return th.m.filter(e=>typeof e==='string').length}
+function doneCount(th){return th.m.filter(e=>typeof e==='string'&&S.done[e]).length}
+function refreshLabels(){document.querySelectorAll('.plab').forEach((b,i)=>{b.querySelector('span').textContent=T(THEMES[i].n);b.querySelector('small').textContent=THEMES[i].m.length+' missions'});$('xp').textContent='★ '+S.xp;$('gHint').textContent=T(["Touche une planète pour l'explorer","Tap a planet to explore it"])}
+let down=null;
+cvs.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
+cvs.addEventListener('pointerup',e=>{if(mode!=='gal'||!down||WARP.t>=0)return;if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>8)return;const r=cvs.getBoundingClientRect();const v=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);const rc=new THREE.Raycaster();rc.setFromCamera(v,G.cam);const h=rc.intersectObjects(G.pl.map(p=>p.mesh));if(h.length)focusPlanet(h[0].object.userData.i);else if(!$('gal').hidden&&G.focus>=0)unfocus()});
+function focusPlanet(i){if(!$('pl').hidden||WARP.t>=0)return;G.focus=i;gc.autoRotate=false;tick();const p=G.pl[i];const P=p.grp.position.clone();const s=p.grp.scale.x;G.tw={t:0,from:G.cam.position.clone(),ft:gc.target.clone(),to:P.clone().add(new V3(0,s*1.2,s*4.6)),tt:P.clone()};showCard(i);document.documentElement.style.setProperty('--tc',THEMES[i].c)}
+function unfocus(){G.focus=-1;gc.autoRotate=true;G.tw={t:0,from:G.cam.position.clone(),ft:gc.target.clone(),to:new V3(0,10,24),tt:new V3()};$('pcard').hidden=true;$('gHint').hidden=false}
+function showCard(i){const th=THEMES[i],pc=$('pcard');$('gHint').hidden=true;const pn=playableCount(th);
+ pc.innerHTML=`<h2>${T(th.n)}</h2><p>${T(th.d)}</p><div class="row"><span class="chip">${th.m.length} missions</span><span class="chip">${pn?T(['Jouables : ','Playable: '])+pn:T(['En préparation','Coming soon'])}</span><span class="sp"></span><button class="btn" id="pcGo">${T(['Explorer','Explore'])}</button></div>`;pc.hidden=false;$('pcGo').onclick=()=>openPlanet(i)}
+function planetView(i){const p=G.pl[i],s=p.grp.scale.x,P=p.grp.position.clone();const wide=innerWidth>760&&!(innerHeight>innerWidth&&innerWidth<1000);const dir=new V3(0,.25,1).normalize();const tt=P.clone().add(wide?new V3(s*1.6,0,0):new V3(0,-s*1.3,0));G.tw={t:0,from:G.cam.position.clone(),ft:gc.target.clone(),to:tt.clone().add(dir.multiplyScalar(s*5.2)),tt}}
+
+/* ================= LAB CORE ================= */
+const LAB={scene:new THREE.Scene(),cam:new THREE.PerspectiveCamera(45,1,.05,200),ctl:null,fx:[],base:0,intro:null};
+{const s=LAB.scene;
+ const bc=document.createElement('canvas');bc.width=bc.height=512;const bx=bc.getContext('2d');const bg=bx.createRadialGradient(256,200,20,256,256,380);bg.addColorStop(0,'#24337e');bg.addColorStop(.55,'#0c1436');bg.addColorStop(1,'#04060f');bx.fillStyle=bg;bx.fillRect(0,0,512,512);const bt=new THREE.CanvasTexture(bc);bt.colorSpace=THREE.SRGBColorSpace;s.background=bt;
+ const pm=new THREE.PMREMGenerator(renderer);s.environment=pm.fromScene(new RoomEnvironment(),.04).texture;pm.dispose();
+ s.add(new THREE.HemisphereLight(0xcfe0ff,0x1a1540,.55));const d=new THREE.DirectionalLight(0xffffff,1.5);d.position.set(3,6,5);s.add(d);const d2=new THREE.DirectionalLight(0x66e0ff,.9);d2.position.set(-4,2,-5);s.add(d2);
+ const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');const g=x.createRadialGradient(128,128,10,128,128,128);g.addColorStop(0,'rgba(120,160,255,.35)');g.addColorStop(.7,'rgba(80,110,255,.08)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,256,256);x.strokeStyle='rgba(160,190,255,.35)';x.lineWidth=2;for(const r of[60,95,124]){x.beginPath();x.arc(128,128,r,0,6.3);x.stroke()}
+ const t=new THREE.CanvasTexture(c);const ped=new THREE.Mesh(new THREE.CircleGeometry(4,64),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));ped.rotation.x=-Math.PI/2;ped.position.y=-1.7;s.add(ped);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,.018,8,160),new THREE.MeshBasicMaterial({color:0x7fa0ff}));ring.rotation.x=Math.PI/2;ring.position.y=-1.69;s.add(ring);
+ const dn=260,dp=new Float32Array(dn*3);for(let i=0;i<dn;i++)dp.set([(Math.random()-.5)*18,(Math.random()-.5)*9,(Math.random()-.5)*14],i*3);const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));LAB.dust=new THREE.Points(dg,new THREE.PointsMaterial({color:0x9fb8ff,size:.03,transparent:true,opacity:.6,depthWrite:false}));s.add(LAB.dust);
+ LAB.base=s.children.length}
+function burst(){const n=180,p=new Float32Array(n*3),c=new Float32Array(n*3),v=[];for(let i=0;i<n;i++){const col=new THREE.Color().setHSL(Math.random(),.95,.62).multiplyScalar(1.6);c.set([col.r,col.g,col.b],i*3);v.push(new V3((Math.random()-.5)*5,Math.random()*5+2,(Math.random()-.5)*5))}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));const m=new THREE.Points(g,new THREE.PointsMaterial({size:.09,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));LAB.scene.add(m);LAB.fx.push({m,v,t:0})}
+function fxUpdate(dt){LAB.fx=LAB.fx.filter(f=>{f.t+=dt;const a=f.m.geometry.attributes.position;for(let i=0;i<f.v.length;i++){f.v[i].y-=6*dt;a.array[i*3]+=f.v[i].x*dt;a.array[i*3+1]+=f.v[i].y*dt;a.array[i*3+2]+=f.v[i].z*dt}a.needsUpdate=true;f.m.material.opacity=Math.max(0,1-f.t/1.8);if(f.t>1.8){LAB.scene.remove(f.m);f.m.geometry.dispose();return false}return true})}
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e}
+const CTLCSS=`.lc{display:grid;gap:12px}.lr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lr label{font-weight:800;min-width:96px}.stp{display:flex;align-items:center;gap:6px}.stp button{width:48px;height:48px;border-radius:14px;background:#ffffff12;border:1px solid var(--line);font:700 24px Fredoka,Nunito,sans-serif}.stp output{min-width:38px;text-align:center;font:700 22px Fredoka,Nunito,sans-serif}.rng{width:100%;height:44px;accent-color:var(--tc)}.pal{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}.pal button{min-height:52px;border-radius:14px;background:#ffffff0d;border:1px solid var(--line);font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px;padding:8px 10px;text-align:start}.pal button i{flex:none;width:18px;height:18px;border-radius:50%}.tog{min-height:48px;padding:8px 16px;border-radius:14px;background:#ffffff0d;border:2px solid var(--line);font-weight:800}.tog.on{border-color:var(--tc);background:color-mix(in srgb,var(--tc) 22%,transparent)}.phbar{height:22px;border-radius:11px;background:linear-gradient(90deg,#e0245e,#e8467c,#c0429a,#9b4fb3,#7d58c4,#5b63d6,#3f7fe0,#2aa3b8,#2fbf8a,#5fcf4a,#a8d63a,#e6d42c);position:relative}.phbar b{position:absolute;top:-6px;width:6px;height:34px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #000a;transform:translateX(-50%);transition:left .4s}.eq{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px;justify-content:center}.eq .sp2{display:grid;justify-items:center;gap:4px}.eq .f{font:600 20px Fredoka,Nunito,sans-serif}.cnt{width:100%;border-collapse:collapse;font-weight:800}.cnt td,.cnt th{padding:6px;border-bottom:1px solid var(--line);text-align:center}`;
+document.head.appendChild(el('style',null,CTLCSS));
+function stepper(lbl,get,set,min,max){const r=el('div','lr');r.innerHTML=`<label>${lbl}</label><div class="stp"><button aria-label="-">−</button><output></output><button aria-label="+">+</button></div>`;const [mi,pl]=r.querySelectorAll('button'),o=r.querySelector('output');const up=()=>o.textContent=get();mi.onclick=()=>{if(get()>min){set(get()-1);tick()}up()};pl.onclick=()=>{if(get()<max){set(get()+1);tick()}up()};up();r.up=up;return r}
+const LABS={};
+
+/* ---- States of matter : real H2O molecules ---- */
+LABS.states=ctx=>{
+ const {scene,cam,ui}=ctx;cam.position.set(0,1.3,5.9);
+ const g=new THREE.Group();scene.add(g);
+ const edgeM=new THREE.LineBasicMaterial({color:0x9fe8ff,transparent:true,opacity:.85});g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.7,2.7,2.7)),edgeM));
+ const N=64,R=.18,H=1.35-R,S0=.37;
+ const Om=new THREE.InstancedMesh(sphG,PM(0xff3b3b),N),Hm=new THREE.InstancedMesh(sphG,PM(0xf4f6ff),N*2);g.add(Om,Hm);
+ const P=[];for(let i=0;i<N;i++){const l=new V3((i%4-1.5)*S0,(Math.floor(i/16)-1.5)*S0-.6,(Math.floor(i/4)%4-1.5)*S0);const q0=new THREE.Quaternion().setFromEuler(new THREE.Euler(((i>>4)%2)*Math.PI,(i%2)*Math.PI/2+((i>>2)%2)*Math.PI,0));P.push({p:l.clone(),v:new V3(),l,q:q0.clone(),q0,w:new V3()})}
+ const pairs=[];for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)if(Math.abs(P[i].l.distanceTo(P[j].l)-S0)<.01)pairs.push([i,j]);
+ const hbA=new Float32Array(pairs.length*6),hbG=new THREE.BufferGeometry();hbG.setAttribute('position',new THREE.BufferAttribute(hbA,3));const hbM=new THREE.LineDashedMaterial({color:0x7ff3ff,dashSize:.05,gapSize:.04,transparent:true,opacity:0});const hb=new THREE.LineSegments(hbG,hbM);hb.frustumCulled=false;g.add(hb);
+ let T0=-20,st='s',seenL=false;const dm=new THREE.Object3D(),tmp=new V3(),tq=new THREE.Quaternion(),ax=new V3(),hA=new V3(.11,-.085,0),hB=new V3(-.11,-.085,0);
+ const ec={s:new THREE.Color(0x9fe8ff),l:new THREE.Color(0x3d8bff),g:new THREE.Color(0xffffff)};
+ const names={s:["Solide (glace)","Solid (ice)"],l:["Liquide (eau)","Liquid (water)"],g:["Gaz (vapeur)","Gas (steam)"]};
+ ui.innerHTML=`<div class="lr"><label>${T(['Température','Temperature'])}</label><b id="sT" style="font:700 26px Fredoka,Nunito,sans-serif"></b></div><input class="rng" id="sR" type="range" min="-40" max="150" step="1"><div class="lr" style="justify-content:space-between;color:var(--mut);font-weight:700;font-size:13px"><span>−40 °C</span><span>0 °C</span><span>100 °C</span><span>150 °C</span></div><p style="color:var(--mut);font-size:14px;margin:10px 0 0">${T(['Chaque molécule H₂O : 1 oxygène (rouge) + 2 hydrogènes (blancs).','Each H₂O molecule: 1 oxygen (red) + 2 hydrogens (white).'])}</p>`;
+ const sR=ui.querySelector('#sR'),sT=ui.querySelector('#sT');
+ function setT(v,user){T0=v;sR.value=v;sT.textContent=v+' °C';const ns=v<0?'s':v<100?'l':'g';
+  if(user){if(ns!==st){if(st==='s'){ctx.hit('melt');if(ns==='g')ctx.hit('boil')}if(st==='l'&&ns==='g')ctx.hit('boil');if(st==='g'){ctx.hit('cond');if(ns==='s')ctx.hit('frz')}if(st==='l'&&ns==='s'&&seenL)ctx.hit('frz')}if(v===0)ctx.hit('p0')}
+  if(ns==='l')seenL=true;st=ns;ctx.hud(`<span class="hb big">${v} °C</span><span class="hb">${T(names[st])}</span>${st==='s'&&S.age!=='k'?`<span class="hb">${T(['Pointillés : liaisons hydrogène','Dotted lines: hydrogen bonds'])}</span>`:''}`)}
+ sR.oninput=()=>setT(+sR.value,true);setT(-20,false);
+ return{update(dt,time){
+  if(ctx.demo){const v=Math.round(55+95*Math.sin(time*.45-1.2));if(v!==T0)setT(v,false)}
+  const k=(T0+40)/190,sp=.5+k*3.4;edgeM.color.lerp(ec[st],.06);
+  if(st==='s'){const a=.012+.05*k;for(const q of P){q.p.lerp(tmp.set(q.l.x+(Math.random()-.5)*a,q.l.y+(Math.random()-.5)*a,q.l.z+(Math.random()-.5)*a),.25);q.v.set(0,0,0);q.q.slerp(q.q0,.15);q.w.set(0,0,0)}}
+  else{for(const q of P){const kk=sp*dt*14;q.v.x+=(Math.random()-.5)*kk;q.v.y+=(Math.random()-.5)*kk;q.v.z+=(Math.random()-.5)*kk;if(st==='l'){q.v.y-=5*dt;q.v.multiplyScalar(.94);const L=q.v.length();if(L>sp*.6)q.v.multiplyScalar(sp*.6/L)}else{const L=q.v.length()||1;q.v.multiplyScalar(sp*1.4/L)}
+    const kw=dt*40*k;q.w.x+=(Math.random()-.5)*kw;q.w.y+=(Math.random()-.5)*kw;q.w.z+=(Math.random()-.5)*kw;const lim=st==='l'?2.5:7;if(q.w.length()>lim)q.w.setLength(lim)}
+   for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const a=P[i].p,b=P[j].p;const dx=a.x-b.x,dy=a.y-b.y,dz=a.z-b.z,d2=dx*dx+dy*dy+dz*dz,md=2*R;if(d2<md*md&&d2>1e-6){const d=Math.sqrt(d2),f=(md-d)*.5/d;a.x+=dx*f;a.y+=dy*f;a.z+=dz*f;b.x-=dx*f;b.y-=dy*f;b.z-=dz*f}}
+   for(const q of P){q.p.addScaledVector(q.v,dt);for(const c of['x','y','z']){if(q.p[c]>H){q.p[c]=H;q.v[c]*=-.8}if(q.p[c]<-H){q.p[c]=-H;q.v[c]*=-.8}}const L=q.w.length();if(L>1e-4){tq.setFromAxisAngle(ax.copy(q.w).multiplyScalar(1/L),L*dt);q.q.premultiply(tq)}}}
+  for(let i=0;i<N;i++){const q=P[i];dm.quaternion.identity();dm.position.copy(q.p);dm.scale.setScalar(.125);dm.updateMatrix();Om.setMatrixAt(i,dm.matrix);dm.scale.setScalar(.078);dm.position.copy(hA).applyQuaternion(q.q).add(q.p);dm.updateMatrix();Hm.setMatrixAt(i*2,dm.matrix);dm.position.copy(hB).applyQuaternion(q.q).add(q.p);dm.updateMatrix();Hm.setMatrixAt(i*2+1,dm.matrix)}
+  Om.instanceMatrix.needsUpdate=true;Hm.instanceMatrix.needsUpdate=true;
+  hbM.opacity+=((st==='s'?.75:0)-hbM.opacity)*.08;
+  if(hbM.opacity>.01){pairs.forEach(([i,j],n)=>{const a=P[i].p,b=P[j].p;hbA[n*6]=a.x;hbA[n*6+1]=a.y;hbA[n*6+2]=a.z;hbA[n*6+3]=b.x;hbA[n*6+4]=b.y;hbA[n*6+5]=b.z});hbG.attributes.position.needsUpdate=true;hb.computeLineDistances()}
+ },endDemo(){setT(-20,false);seenL=false}};
+};
+
+/* ---- Atom builder : Bohr orbits with trails + quantum cloud ---- */
+const EL=[['H','Hydrogène','Hydrogen'],['He','Hélium','Helium'],['Li','Lithium','Lithium'],['Be','Béryllium','Beryllium'],['B','Bore','Boron'],['C','Carbone','Carbon'],['N','Azote','Nitrogen'],['O','Oxygène','Oxygen'],['F','Fluor','Fluorine'],['Ne','Néon','Neon'],['Na','Sodium','Sodium'],['Mg','Magnésium','Magnesium'],['Al','Aluminium','Aluminium'],['Si','Silicium','Silicon'],['P','Phosphore','Phosphorus'],['S','Soufre','Sulfur'],['Cl','Chlore','Chlorine'],['Ar','Argon','Argon'],['K','Potassium','Potassium'],['Ca','Calcium','Calcium']];
+const STB={1:[0,1],2:[1,2],3:[3,4],4:[5],5:[5,6],6:[6,7],7:[7,8],8:[8,9,10],9:[10],10:[10,11,12],11:[12],12:[12,13,14],13:[14],14:[14,15,16],15:[16],16:[16,17,18,20],17:[18,20],18:[18,20,22],19:[20,22],20:[20,22,23,24,26,28]};
+LABS.atom=ctx=>{
+ const {scene,cam,ui}=ctx;cam.position.set(0,2.2,7.5);
+ let p=1,n=0,e=1,model='bohr';const g=new THREE.Group();scene.add(g);const nuc=new THREE.Group();g.add(nuc);
+ const pm=PM(0xff4d5a,{emissive:0x5a0a12,emissiveIntensity:.7}),nm=PM(0xb8c2d8),em=new THREE.MeshStandardMaterial({color:0xa0f4ff,emissive:0x35d8ff,emissiveIntensity:2.6});
+ const shells=[],eMesh=[],TR=[];const CAP=[2,8,8,2];
+ for(let s=0;s<4;s++){const r=1.15+s*.72;const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.011,8,160),new THREE.MeshBasicMaterial({color:0x7fa8ff,transparent:true,opacity:.5}));ring.rotation.x=Math.PI/2+(s-1.5)*.25;ring.rotation.y=s*.6;g.add(ring);shells.push({ring,r,eu:new THREE.Euler(ring.rotation.x-Math.PI/2,ring.rotation.y,0)})}
+ for(let i=0;i<20;i++){const m=new THREE.Mesh(sphG,em);m.scale.setScalar(.085);g.add(m);eMesh.push(m);const nn=28,pos=new Float32Array(nn*3),col=new Float32Array(nn*3);for(let j=0;j<nn;j++){const f=Math.pow(1-j/nn,1.6);col.set([.35*f,1.1*f,1.4*f],j*3)}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(col,3));const line=new THREE.Line(geo,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));line.frustumCulled=false;g.add(line);TR.push({line,pos,n:nn,init:false,lx:new V3()})}
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(255,110,130,.85)'),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));g.add(glow);
+ let cloud=null;const cloudM=new THREE.PointsMaterial({size:.05,color:0x6ee7ff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false});
+ function buildCloud(){if(cloud){g.remove(cloud);cloud.geometry.dispose();cloud=null}if(model!=='cloud'||!e)return;const pts=[],d=new V3();let rem=e;
+  for(let s=0;s<4;s++){const k=Math.min(CAP[s],rem);rem-=k;if(!k)continue;const r0=shells[s].r*.8;for(let j=0;j<k*260;j++){const ei=j%k;let ok=false;while(!ok){d.set(Math.random()*2-1,Math.random()*2-1,Math.random()*2-1);const l2=d.lengthSq();if(l2>1||l2<1e-3)continue;ok=!(s>0&&ei>=2)||Math.random()<(d.getComponent((ei-2)%3)**2)/l2}d.normalize();const r=r0*(.35+(-Math.log(1-Math.random()*.97))*.42);pts.push(d.x*r,d.y*r,d.z*r)}}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));cloud=new THREE.Points(geo,cloudM);g.add(cloud)}
+ function build(){while(nuc.children.length)nuc.remove(nuc.children[0]);const A=p+n;if(!A)return;const r=rng(A*31+p+1);const arr=[...Array(p).fill(1),...Array(n).fill(0)].map(v=>[v,r()]).sort((a,b)=>a[1]-b[1]);const Rn=.17*Math.cbrt(A)+.02;
+  arr.forEach(([isP],i)=>{const ph=Math.acos(1-2*(i+.5)/A),th=Math.PI*(1+Math.sqrt(5))*i,rr=A===1?0:Rn*Math.cbrt((i+.5)/A)*1.25;const m=new THREE.Mesh(sphG,isP?pm:nm);m.scale.setScalar(.16);m.position.set(rr*Math.sin(ph)*Math.cos(th),rr*Math.cos(ph),rr*Math.sin(ph)*Math.sin(th));nuc.add(m)});glow.scale.setScalar(1.3+Rn*4)}
+ function info(){const q=p-e,A=p+n;const E=EL[p-1];
+  if(!p){ctx.hud(`<span class="hb">${T(['Ajoute au moins un proton','Add at least one proton'])}</span>`);return}
+  const stable=(STB[p]||[]).includes(n);
+  ctx.hud(`<span class="hb big">${E[0]}${chg(q)}</span><span class="hb">${E[LI()+1]} · Z = ${p} · A = ${A}</span><span class="hb" style="color:${stable?'var(--ok)':'var(--bad)'}">${stable?T(['Noyau stable','Stable nucleus']):T(['Noyau instable (radioactif)','Unstable nucleus (radioactive)'])}</span>${q?`<span class="hb">${T(['Ion','Ion'])} ${q>0?T(['positif','positive']):T(['négatif','negative'])}</span>`:''}${model==='cloud'?`<span class="hb">${T(['Nuage : plus il est dense, plus l\'électron a de chances d\'y être','Cloud: the denser it is, the likelier the electron is there'])}</span>`:''}`);
+  if(ctx.demo)return;
+  if(q===0&&stable&&!S.coll.includes(E[0])){S.coll.push(E[0]);save();toast(T(['Nouvel élément dans ta collection : ','New element in your collection: '])+E[LI()+1])}
+  if(p===1&&e===1&&(n===0||n===1))ctx.hit('H');if(p===2&&n===2&&e===2)ctx.hit('He');if(p===6&&n===6&&e===6)ctx.hit('C12');if(p===11&&n===12&&e===10)ctx.hit('Na');if(p===6&&n===8&&e===6)ctx.hit('C14');if(p===8&&n===8&&e===10)ctx.hit('O2');if(S.coll.length>=5)ctx.hit('coll')}
+ const dot=c=>` <i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${c}"></i>`;
+ const rows=[stepper(T(['Protons','Protons'])+dot('#ff5a5f'),()=>p,v=>{p=v;build();info()},0,20),stepper(T(['Neutrons','Neutrons'])+dot('#b8c2d8'),()=>n,v=>{n=v;build();info()},0,30),stepper(T(['Électrons','Electrons'])+dot('#6ee7ff'),()=>e,v=>{e=v;buildCloud();info()},0,20)];
+ ui.innerHTML='';const lc=el('div','lc');rows.forEach(r=>lc.appendChild(r));
+ const mb=el('button','tog',T(['Voir le nuage électronique (modèle quantique)','Show the electron cloud (quantum model)']));mb.onclick=()=>{model=model==='bohr'?'cloud':'bohr';mb.classList.toggle('on',model==='cloud');mb.textContent=model==='cloud'?T(['Revenir aux orbites (modèle de Bohr)','Back to orbits (Bohr model)']):T(['Voir le nuage électronique (modèle quantique)','Show the electron cloud (quantum model)']);tick();buildCloud();info()};lc.appendChild(mb);
+ lc.appendChild(el('p','',`<small style="color:var(--mut);font-weight:700">${T(['Collection','Collection'])} : <b id="aColl"></b></small>`));ui.appendChild(lc);
+ const upd=()=>{rows.forEach(r=>r.up());ui.querySelector('#aColl').textContent=S.coll.join(' · ')||'—'};
+ build();info();upd();let dT=0,dk=0;const v=new V3();
+ return{update(dt,time){
+  if(ctx.demo){dT+=dt;if(dT>.55){dT=0;const seq=[[1,0,1],[1,0,1],[2,2,2],[3,4,3],[4,5,4],[5,6,5],[6,6,6],[6,6,6],[6,6,6]];const s=seq[dk%seq.length];dk++;if(s[0]!==p||s[1]!==n||s[2]!==e){p=s[0];n=s[1];e=s[2];build();buildCloud();info();upd()}}}
+  nuc.rotation.y+=dt*.4;glow.material.opacity=.75+.25*Math.sin(time*3);
+  if(model==='cloud'){shells.forEach(s=>s.ring.material.opacity=0);eMesh.forEach(m=>m.visible=false);TR.forEach(t=>{t.line.visible=false;t.init=false});if(cloud)cloud.rotation.y+=dt*.15;return}
+  let k=0;
+  for(let s=0;s<4;s++){const cnt=Math.max(0,Math.min(CAP[s],e-CAP.slice(0,s).reduce((a,b)=>a+b,0)));shells[s].ring.material.opacity=cnt?.45:.06;
+   for(let j=0;j<cnt;j++,k++){const a=time*(1.6-s*.25)+j/cnt*6.283;v.set(Math.cos(a)*shells[s].r,0,Math.sin(a)*shells[s].r).applyEuler(shells[s].eu);eMesh[k].position.copy(v);eMesh[k].visible=true;
+    const t=TR[k];if(!t.init||t.lx.distanceToSquared(v)>.25){for(let q=0;q<t.n;q++){t.pos[q*3]=v.x;t.pos[q*3+1]=v.y;t.pos[q*3+2]=v.z}t.init=true}else{t.pos.copyWithin(3,0,(t.n-1)*3);t.pos[0]=v.x;t.pos[1]=v.y;t.pos[2]=v.z}t.lx.copy(v);t.line.geometry.attributes.position.needsUpdate=true;t.line.visible=true}}
+  for(;k<20;k++){eMesh[k].visible=false;TR[k].line.visible=false;TR[k].init=false}
+ },endDemo(){p=1;n=0;e=1;build();buildCloud();info();upd()}};
+};
+
+/* ---- Molecule kit : glossy atoms + shared electron pairs ---- */
+const AT={H:{c:0xffffff,r:.26,v:1},C:{c:0x3a3f47,r:.38,v:4},N:{c:0x3d6bff,r:.36,v:3},O:{c:0xff3d3d,r:.36,v:2},Fe:{c:0xc8692e,r:.42,v:3}};
+const AMAT={};const amat=e=>AMAT[e]||(AMAT[e]=PM(AT[e].c,e==='Fe'?{metalness:.6,roughness:.3}:{}));
+const MOL={
+ H2:{n:["Dihydrogène H₂ — le gaz le plus léger","Hydrogen H₂ — the lightest gas"],a:[['H',-.37,0,0],['H',.37,0,0]],b:[[0,1,1]]},
+ O2:{n:["Dioxygène O₂ — liaison double O=O","Oxygen O₂ — double bond O=O"],a:[['O',-.6,0,0],['O',.6,0,0]],b:[[0,1,2]]},
+ N2:{n:["Diazote N₂ — triple liaison, 78 % de l'air","Nitrogen N₂ — triple bond, 78% of air"],a:[['N',-.55,0,0],['N',.55,0,0]],b:[[0,1,3]]},
+ H2O:{n:["Eau H₂O — molécule coudée, angle 104,5°","Water H₂O — bent molecule, 104.5° angle"],a:[['O',0,.2,0],['H',.76,-.39,0],['H',-.76,-.39,0]],b:[[0,1,1],[0,2,1]]},
+ CO2:{n:["Dioxyde de carbone CO₂ — linéaire, O=C=O","Carbon dioxide CO₂ — linear, O=C=O"],a:[['C',0,0,0],['O',1.16,0,0],['O',-1.16,0,0]],b:[[0,1,2],[0,2,2]]},
+ CH4:{n:["Méthane CH₄ — tétraèdre, 109,5°","Methane CH₄ — tetrahedral, 109.5°"],a:[['C',0,0,0],['H',.63,.63,.63],['H',.63,-.63,-.63],['H',-.63,.63,-.63],['H',-.63,-.63,.63]],b:[[0,1,1],[0,2,1],[0,3,1],[0,4,1]]},
+ NH3:{n:["Ammoniac NH₃ — pyramide, ≈ 107°","Ammonia NH₃ — trigonal pyramid, ≈ 107°"],a:[['N',0,.3,0],['H',.94,-.08,0],['H',-.47,-.08,.81],['H',-.47,-.08,-.81]],b:[[0,1,1],[0,2,1],[0,3,1]]}};
+const fkey=c=>['C','H','N','O'].filter(k=>c[k]).map(k=>k+(c[k]>1?c[k]:'')).join('');
+const KEYMAP={};for(const k in MOL){const c={};MOL[k].a.forEach(([e])=>c[e]=(c[e]||0)+1);KEYMAP[fkey(c)]=k}
+const BMAT=PM(0xdfe4f5,{metalness:.25,roughness:.2});
+function bondMesh(order){const g=new THREE.Group();const off=order===1?[0]:order===2?[-.09,.09]:[-.13,0,.13];off.forEach(o=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1,12),BMAT);c.position.x=o;g.add(c)});return g}
+function placeBond(b,a,c){const d=c.clone().sub(a),L=d.length();b.position.copy(a).add(c).multiplyScalar(.5);b.quaternion.setFromUnitVectors(new V3(0,1,0),d.normalize());b.children.forEach(ch=>ch.scale.y=L)}
+LABS.molecules=ctx=>{
+ const {scene,cam,ui}=ctx;cam.position.set(0,1,6);
+ const cnt={H:0,C:0,N:0,O:0},MAX={H:8,C:3,N:2,O:3};const g=new THREE.Group();scene.add(g);let atoms=[],bonds=[],cur=null;
+ const eM=new THREE.MeshStandardMaterial({color:0xfff3a0,emissive:0xffcc33,emissiveIntensity:2.6});
+ const mid=new V3(),dir=new V3(),p1=new V3(),p2=new V3(),UP=new V3(0,1,0),XA=new V3(1,0,0);
+ function sync(){for(const e of['H','C','N','O']){let have=atoms.filter(a=>a.e===e);while(have.length<cnt[e]){const m=new THREE.Mesh(sphG,amat(e));m.scale.setScalar(AT[e].r);const a={e,m,home:new V3((Math.random()-.5)*3.6,(Math.random()-.5)*2.4,(Math.random()-.5)*2),ph:Math.random()*6,tg:null};m.position.copy(a.home).multiplyScalar(1.4);g.add(m);atoms.push(a);have.push(a)}while(have.length>cnt[e]){const a=have.pop();g.remove(a.m);atoms=atoms.filter(x=>x!==a)}}
+  bonds.forEach(b=>{g.remove(b.m);b.el.forEach(x=>g.remove(x))});bonds=[];atoms.forEach(a=>a.tg=null);
+  const k=KEYMAP[fkey(cnt)];cur=k||null;
+  if(k){const used=new Set();const idx=MOL[k].a.map(([e,x,y,z])=>{const a=atoms.find(q=>q.e===e&&!used.has(q));used.add(a);a.tg=new V3(x,y,z).multiplyScalar(1.45);return a});
+   MOL[k].b.forEach(([i,j,o])=>{const m=bondMesh(o);g.add(m);const els=[];for(let q=0;q<o*2;q++){const x=new THREE.Mesh(sphG,eM);x.scale.setScalar(.042);g.add(x);els.push(x)}bonds.push({m,a:idx[i],b:idx[j],o,el:els})});
+   if(!ctx.demo){ctx.hit(k);burst()}}
+  const free=atoms.reduce((s,a)=>s+AT[a.e].v,0);
+  ctx.hud(k?`<span class="hb big">${sub(k)}</span><span class="hb">${T(MOL[k].n)}</span><span class="hb">${S.age==='k'?T(['Points dorés : les « mains » qui se tiennent','Golden dots: the "hands" holding on']):T(['Points dorés : paires d\'électrons partagées','Golden dots: shared electron pairs'])}</span>`:atoms.length?`<span class="hb">${T(['Liaisons à former','Bonds to make'])} : ${free} ${T(['« mains »','"hands"'])}</span><span class="hb">${T(['Pas encore une molécule connue','Not a known molecule yet'])}</span>`:`<span class="hb">${T(['Ajoute des atomes','Add some atoms'])}</span>`)}
+ ui.innerHTML='';const lc=el('div','lc');const names={H:['Hydrogène · 1 liaison','Hydrogen · 1 bond'],C:['Carbone · 4 liaisons','Carbon · 4 bonds'],N:['Azote · 3 liaisons','Nitrogen · 3 bonds'],O:['Oxygène · 2 liaisons','Oxygen · 2 bonds']};
+ const rows=['H','C','N','O'].map(e=>stepper(`<span style="display:inline-flex;align-items:center;gap:6px"><i style="width:16px;height:16px;border-radius:50%;background:#${new THREE.Color(AT[e].c).getHexString()};border:1px solid #fff6;display:inline-block"></i>${T(names[e])}</span>`,()=>cnt[e],v=>{cnt[e]=v;sync()},0,MAX[e]));rows.forEach(r=>lc.appendChild(r));
+ const clr=el('button','tog',T(['Tout effacer','Clear all']));clr.onclick=()=>{for(const k in cnt)cnt[k]=0;sync();rows.forEach(r=>r.up())};lc.appendChild(clr);ui.appendChild(lc);
+ sync();
+ return{update(dt,time){
+  if(ctx.demo&&!cur&&time>1.2){cnt.H=2;cnt.O=1;sync();rows.forEach(r=>r.up())}
+  for(const a of atoms){const tgt=a.tg||a.home.clone().add(new V3(Math.sin(time+a.ph)*.15,Math.cos(time*.8+a.ph)*.15,0));a.m.position.lerp(tgt,1-Math.exp(-dt*5))}
+  for(const b of bonds){const A=b.a.m.position,C=b.b.m.position;placeBond(b.m,A,C);mid.addVectors(A,C).multiplyScalar(.5);dir.subVectors(C,A).normalize();p1.crossVectors(dir,Math.abs(dir.y)<.9?UP:XA).normalize();p2.crossVectors(dir,p1);
+   b.el.forEach((x,j)=>{const pi=j>>1,ph=time*4+j*Math.PI+pi*2.1,off=(pi-(b.o-1)/2)*.13;x.position.copy(mid).addScaledVector(dir,Math.sin(time*2.3+pi)*.12).addScaledVector(p1,Math.cos(ph)*.07+off).addScaledVector(p2,Math.sin(ph)*.07)})}
+  if(cur)g.rotation.y+=dt*.35;else g.rotation.y*=.95;
+ },endDemo(){for(const k in cnt)cnt[k]=0;sync();rows.forEach(r=>r.up())}};
+};
+
+/* ---- pH lab : glass, pour, dye plumes, ripples, foam ---- */
+const SUB=[
+ {id:'lemon',n:['Jus de citron','Lemon juice'],c:'#f5e66a',sp:[{t:'wa',C:.05,pK:3.13}],acid:1},
+ {id:'vin',n:['Vinaigre','Vinegar'],c:'#efe8d2',sp:[{t:'wa',C:.8,pK:4.76}],acid:1},
+ {id:'cola',n:['Soda (cola)','Cola'],c:'#5a2c14',sp:[{t:'wa',C:.004,pK:2.15}],acid:1},
+ {id:'cof',n:['Café','Coffee'],c:'#6b4a2e',sp:[{t:'wa',C:3e-6,pK:4.5}]},
+ {id:'milk',n:['Lait','Milk'],c:'#f6f3ea',sp:[{t:'wa',C:.02,pK:6.7},{t:'na',C:.01}]},
+ {id:'water',n:['Eau pure','Pure water'],c:'#d8ecff',sp:[]},
+ {id:'sea',n:['Eau de mer','Seawater'],c:'#bfe3ee',sp:[{t:'dip',C:.0023,k1:6.35,k2:10.33},{t:'na',C:.0023}]},
+ {id:'bic',n:['Bicarbonate','Baking soda'],c:'#f2f4f7',sp:[{t:'dip',C:.5,k1:6.35,k2:10.33},{t:'na',C:.5}],carb:1},
+ {id:'soap',n:['Eau savonneuse','Soapy water'],c:'#e8f4ff',sp:[{t:'wb',C:1e-4,pK:10}]},
+ {id:'amm',n:['Ammoniaque ménagère','Household ammonia'],c:'#eef6f4',sp:[{t:'wb',C:.5,pK:9.25}]},
+ {id:'bleach',n:['Eau de Javel ⚠','Bleach ⚠'],c:'#f3f6d8',sp:[{t:'wa',C:.7,pK:7.5},{t:'na',C:.73}]}];
+function solvePH(list,V){if(!list.length)return 7;const Kw=1e-14;const f=pH=>{const H=10**-pH;let pos=H,neg=Kw/H;for(const s of list){const c=s.mol/V;if(s.t==='wa'){const Ka=10**-s.pK;neg+=c*Ka/(Ka+H)}else if(s.t==='wb'){const Ka=10**-s.pK;pos+=c*H/(H+Ka)}else if(s.t==='na')pos+=c;else if(s.t==='dip'){const a=10**-s.k1,b=10**-s.k2,D=H*H+H*a+a*b;neg+=c*(H*a+2*a*b)/D}}return pos-neg};let lo=0,hi=14;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(f(m)>0)lo=m;else hi=m}return(lo+hi)/2}
+const CAB=[[1,'#d81b4a'],[3,'#e8467c'],[4,'#c0429a'],[5,'#9b4fb3'],[6,'#7d58c4'],[7,'#5b63d6'],[8,'#3f7fe0'],[9,'#2aa3b8'],[10,'#2fbf8a'],[11,'#5fcf4a'],[12,'#a8d63a'],[13,'#e6d42c']];
+function cabCol(pH){if(pH<=1)return new THREE.Color(CAB[0][1]);for(let i=1;i<CAB.length;i++)if(pH<=CAB[i][0]){const[a,ca]=CAB[i-1],[b,cb]=CAB[i];return new THREE.Color(ca).lerp(new THREE.Color(cb),(pH-a)/(b-a))}return new THREE.Color(CAB.at(-1)[1])}
+function glassMats(){return[new THREE.MeshPhysicalMaterial({color:0xdff0ff,transparent:true,opacity:.13,roughness:.03,metalness:0,clearcoat:1,side:THREE.DoubleSide,depthWrite:false}),(()=>{const f=fresnelMat(0xcfe8ff,2.2,1.1);f.side=THREE.DoubleSide;return f})()]}
+LABS.ph=ctx=>{
+ const {scene,cam,ui}=ctx;cam.position.set(0,1.6,5.8);
+ const g=new THREE.Group();scene.add(g);
+ const gG=new THREE.CylinderGeometry(1.05,1,2.6,64,1,true);glassMats().forEach(m=>g.add(new THREE.Mesh(gG,m)));
+ const lip=new THREE.Mesh(new THREE.TorusGeometry(1.05,.025,8,96),PM(0xffffff,{transparent:true,opacity:.5}));lip.rotation.x=Math.PI/2;lip.position.y=1.3;g.add(lip);
+ const bot=new THREE.Mesh(new THREE.CircleGeometry(1,48),PM(0xcfe6ff,{transparent:true,opacity:.3}));bot.rotation.x=-Math.PI/2;bot.position.y=-1.3;g.add(bot);
+ const lg=new THREE.Group();lg.position.y=-1.3;g.add(lg);
+ const lm=PM(0xd8ecff,{transparent:true,opacity:.86,roughness:.08});const body=new THREE.Mesh(new THREE.CylinderGeometry(.97,.95,1,64).translate(0,.5,0),lm);body.scale.y=.001;lg.add(body);
+ const topM=PM(0xffffff,{transparent:true,opacity:.45,roughness:0});const top=new THREE.Mesh(new THREE.CircleGeometry(.97,64),topM);top.rotation.x=-Math.PI/2;lg.add(top);
+ const bub=new THREE.InstancedMesh(sphG,PM(0xffffff,{transparent:true,opacity:.75}),90);g.add(bub);const B=Array.from({length:90},()=>({p:new V3(),s:0}));
+ const drop=new THREE.Mesh(sphG,PM(0xffffff));drop.scale.set(.11,.15,.11);drop.visible=false;g.add(drop);
+ const rip=new THREE.Mesh(new THREE.TorusGeometry(1,.015,6,64),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0}));rip.rotation.x=Math.PI/2;g.add(rip);
+ let mix=[],ind=false,fizz=0,dropT=-1,pH=7,tgtCol=new THREE.Color(0xd8ecff),hT=0,wob=0,ripT=-1;const PL=[];const DV=.01;const LT=()=>-1.3+body.scale.y;
+ function plume(col){const n=120,pos=new Float32Array(n*3),v=[];const y0=LT();for(let i=0;i<n;i++){pos.set([(Math.random()-.5)*.1,y0-.02,(Math.random()-.5)*.1],i*3);const a=Math.random()*6.283,s=Math.random();v.push(new V3(Math.cos(a)*s*.9,-Math.random()*1.5,Math.sin(a)*s*.9))}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));const pts=new THREE.Points(geo,new THREE.PointsMaterial({color:col,size:.1,transparent:true,opacity:.9,depthWrite:false}));pts.frustumCulled=false;g.add(pts);PL.push({pts,v,t:0})}
+ const pour=col=>{drop.material.color.set(col);dropT=0};
+ ui.innerHTML=`<div class="lc"><div class="pal" id="phPal">${SUB.map((s,i)=>`<button data-i="${i}"><i style="background:${s.c}"></i>${T(s.n)}</button>`).join('')}</div><div class="lr"><button class="tog" id="phInd">${T(['Indicateur : jus de chou rouge','Indicator: red cabbage juice'])}</button><button class="tog" id="phClr">${T(['Vider le bécher','Empty the beaker'])}</button></div><div><div class="phbar"><b id="phM" style="left:50%"></b></div><div class="lr" style="justify-content:space-between;color:var(--mut);font-weight:700;font-size:13px;margin-top:4px"><span>0 · ${T(['acide','acidic'])}</span><span>7</span><span>${T(['basique','basic'])} · 14</span></div></div><p id="phMix" style="color:var(--mut);font-weight:700;font-size:14px;margin:0"></p></div>`;
+ const q=s=>ui.querySelector(s);
+ function calc(){const V=mix.reduce((a,m)=>a+m.n,0)*DV;const list=[];mix.forEach(m=>SUB[m.i].sp.forEach(s=>list.push({...s,mol:s.C*m.n*DV})));pH=V?solvePH(list,V):7;
+  const nat=new THREE.Color(0,0,0);let tot=0;mix.forEach(m=>{nat.add(new THREE.Color(SUB[m.i].c).multiplyScalar(m.n));tot+=m.n});if(tot)nat.multiplyScalar(1/tot);
+  tgtCol=ind?cabCol(pH).lerp(nat,.12):tot?nat:new THREE.Color(0xd8ecff);
+  q('#phM').style.left=(pH/14*100)+'%';const showNum=S.age!=='k'||ind;
+  const kind=pH<6.5?T(['Acide','Acidic']):pH>7.5?T(['Basique','Basic']):T(['Neutre','Neutral']);
+  ctx.hud(tot?`${S.age!=='k'?`<span class="hb big">pH ${fmt(pH,1)}</span>`:''}${showNum?`<span class="hb">${kind}</span>`:''}<span class="hb">${fmt(V*1000,0)} mL</span>${!ind?`<span class="hb">${T(["Ajoute l'indicateur pour voir la couleur","Add the indicator to see the colour"])}</span>`:''}`:`<span class="hb">${T(['Bécher vide : choisis une substance','Empty beaker: pick a substance'])}</span>`);
+  q('#phMix').textContent=mix.map(m=>T(SUB[m.i].n)+' ×'+m.n).join(' · ');
+  hT=Math.min(2.4,tot*.2);
+  if(!tot||ctx.demo)return;const has=id=>mix.some(m=>SUB[m.i].id===id);const hasAcid=mix.some(m=>SUB[m.i].acid);
+  if(ind&&pH<6)ctx.hit('acid');if(ind&&pH>8)ctx.hit('base');if(hasAcid&&pH>=6.5&&pH<=7.5)ctx.hit('neutral');if(has('vin')&&has('bic')&&pH>=4.5&&pH<=5.2)ctx.hit('buffer')}
+ function add(i){if(mix.reduce((a,m)=>a+m.n,0)>=12){toast(T(['Le bécher est plein !','The beaker is full!']),1);return}
+  const m=mix.find(x=>x.i===i);if(m)m.n++;else mix.push({i,n:1});pour(SUB[i].c);
+  const acid=mix.some(x=>SUB[x.i].acid),carb=mix.some(x=>SUB[x.i].carb);if(acid&&carb&&(SUB[i].acid||SUB[i].carb))fizz=3.5;
+  if(!ctx.demo&&(SUB[i].id==='bleach'&&acid||SUB[i].acid&&mix.some(x=>SUB[x.i].id==='bleach')))toast(T(['⚠ Dans la réalité : ne JAMAIS mélanger Javel et acide (chlore toxique) !','⚠ In real life: NEVER mix bleach and acid (toxic chlorine)!']),1);
+  setTimeout(calc,420)}
+ q('#phPal').onclick=e=>{const b=e.target.closest('button');if(!b)return;tick();add(+b.dataset.i)};
+ q('#phInd').onclick=()=>{ind=!ind;q('#phInd').classList.toggle('on',ind);tick();if(ind)pour('#6b3fa0');setTimeout(calc,ind?420:0)};
+ q('#phClr').onclick=()=>{mix=[];fizz=0;calc()};
+ calc();let dS=0;const dm=new THREE.Object3D(),W=new THREE.Color(1,1,1);
+ return{update(dt,time){
+  if(ctx.demo){dS+=dt;if(dS>1.6&&!mix.length)add(0);if(dS>2.3&&mix.length&&mix[0].n<2)add(0);if(dS>3.6&&!ind){ind=true;pour('#6b3fa0');setTimeout(calc,420)}if(dS>6&&mix.length===1){add(7)}if(dS>6.8&&mix.length===2&&mix[1].n<3)add(7)}
+  lm.color.lerp(tgtCol,1-Math.exp(-dt*2.5));topM.color.copy(lm.color).lerp(W,.35);
+  body.scale.y+=(Math.max(.001,hT)-body.scale.y)*(1-Math.exp(-dt*4));top.position.y=body.scale.y;top.visible=body.scale.y>.02;
+  lg.rotation.x=wob*Math.sin(time*9);lg.rotation.z=wob*Math.cos(time*7.3);wob*=Math.exp(-dt*2.2);
+  if(dropT>=0){dropT+=dt;drop.visible=true;drop.position.set(0,2.2-dropT*dropT*9-dropT*2,0);if(drop.position.y<LT()){drop.visible=false;dropT=-1;wob=.07;ripT=0;plume(drop.material.color.clone())}}
+  if(ripT>=0){ripT+=dt;const s=Math.min(.95,.1+ripT*1.4);rip.scale.set(s,s,s);rip.position.y=LT()+.01;rip.material.opacity=.75*(1-ripT/.7);if(ripT>.7){ripT=-1;rip.material.opacity=0}}
+  for(let k=PL.length-1;k>=0;k--){const pl=PL[k];pl.t+=dt;const a=pl.pts.geometry.attributes.position.array,y0=LT();pl.v.forEach((v,i)=>{v.multiplyScalar(Math.exp(-dt*1.6));let x=a[i*3]+v.x*dt,y=a[i*3+1]+v.y*dt,z=a[i*3+2]+v.z*dt;const r=Math.hypot(x,z);if(r>.9){x*=.9/r;z*=.9/r}y=Math.max(-1.28,Math.min(y0-.02,y));a[i*3]=x;a[i*3+1]=y;a[i*3+2]=z});pl.pts.geometry.attributes.position.needsUpdate=true;pl.pts.material.opacity=.9*(1-pl.t/2.6);if(pl.t>2.6){g.remove(pl.pts);pl.pts.geometry.dispose();PL.splice(k,1)}}
+  fizz=Math.max(0,fizz-dt);const tp=LT();
+  B.forEach((b,i)=>{if(fizz>0&&b.s<=0&&Math.random()<.3){b.p.set((Math.random()-.5)*1.5,-1.25,(Math.random()-.5)*1.5);b.s=.03+Math.random()*.06}if(b.s>0){b.p.y+=dt*(1.2+b.s*10);b.p.x+=Math.sin(time*6+i)*.004;if(b.p.y>tp){b.p.y=tp;b.s-=dt*.15}}dm.position.copy(b.p);dm.scale.setScalar(Math.max(b.s,.0001));dm.updateMatrix();bub.setMatrixAt(i,dm.matrix)});bub.instanceMatrix.needsUpdate=true;
+  g.rotation.y=Math.sin(time*.3)*.15;
+ },endDemo(){mix=[];ind=false;fizz=0;hT=0;q('#phInd').classList.remove('on');calc()}};
+};
+
+/* ---- Lavoisier : digital scale, CO2 molecules trapped or escaping ---- */
+LABS.lavoisier=ctx=>{
+ const {scene,cam,ui}=ctx;cam.position.set(0,1.4,6.4);
+ const g=new THREE.Group();scene.add(g);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(3.2,.5,2),PM(0x26305e,{metalness:.6,roughness:.3}));base.position.y=-1.45;g.add(base);
+ const plate=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.08,64),PM(0xdfe6ff,{metalness:1,roughness:.16}));plate.position.y=-1.16;g.add(plate);
+ const lc=document.createElement('canvas');lc.width=512;lc.height=120;const lx=lc.getContext('2d');const lt=new THREE.CanvasTexture(lc);lt.colorSpace=THREE.SRGBColorSpace;const lcd=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.4),new THREE.MeshBasicMaterial({map:lt}));lcd.position.set(0,-1.45,1.006);g.add(lcd);let lastTxt='';
+ function lcdDraw(v){const s=fmt(v)+' g';if(s===lastTxt)return;lastTxt=s;lx.fillStyle='#03130b';lx.fillRect(0,0,512,120);lx.fillStyle='#5cff9d';lx.font='bold 84px ui-monospace,Menlo,Consolas,monospace';lx.textAlign='right';lx.textBaseline='middle';lx.fillText(s,490,64);lt.needsUpdate=true}
+ const prof=[[0,0],[.95,0],[1,.08],[.55,1.35],[.32,1.65],[.32,2.05],[.36,2.1]].map(([x,y])=>new THREE.Vector2(x,y));
+ const flG=new THREE.LatheGeometry(prof,64);glassMats().forEach(m=>{const f=new THREE.Mesh(flG,m);f.position.y=-1.12;g.add(f)});
+ const lq=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.92,0],[.96,.06],[.75,.6],[0,.6]].map(([x,y])=>new THREE.Vector2(x,y)),64),PM(0xf2ead0,{transparent:true,opacity:.85}));lq.position.y=-1.1;g.add(lq);
+ const stop=new THREE.Mesh(new THREE.CylinderGeometry(.36,.3,.35,32),PM(0x8a5a3a,{roughness:.6,clearcoat:0}));stop.position.y=1.05;g.add(stop);
+ const cup=new THREE.Group();cup.add(new THREE.Mesh(new THREE.CylinderGeometry(.22,.18,.3,24,1,true),PM(0x99aabb,{side:THREE.DoubleSide})));const pw=new THREE.Mesh(new THREE.ConeGeometry(.18,.16,24),PM(0xffffff));pw.position.y=.02;cup.add(pw);cup.position.set(0,.55,0);g.add(cup);
+ const bub=new THREE.InstancedMesh(sphG,PM(0xffffff,{transparent:true,opacity:.7}),70);g.add(bub);const B=Array.from({length:70},()=>({p:new V3(),s:0}));
+ const GN=70,Cm=new THREE.InstancedMesh(sphG,amat('C'),GN),Om2=new THREE.InstancedMesh(sphG,amat('O'),GN*2);Cm.frustumCulled=Om2.frustumCulled=false;g.add(Cm,Om2);
+ const GS=Array.from({length:GN},()=>({on:false,p:new V3(),v:new V3(),q:new THREE.Quaternion(),w:new V3(),t:0}));
+ const rAt=y=>{const yl=y+1.12;if(yl<.08)return .95;if(yl<1.35)return 1-.45*(yl-.08)/1.27;if(yl<1.65)return .55-.23*(yl-1.35)/.3;return .32};
+ function spawnGas(x,z){const s=GS.find(s=>!s.on);if(!s)return;s.on=true;s.t=0;s.p.set(x,-.46,z);s.v.set(Math.random()-.5,.8+Math.random()*.6,Math.random()-.5);s.q.random();s.w.set(Math.random()*4-2,Math.random()*4-2,Math.random()*4-2)}
+ let closed=true,run=false,t=0,m0=231,lost=0,pr=0;const LOSS=.524;
+ ui.innerHTML=`<div class="lc"><div class="lr"><button class="tog on" id="lvC">${T(['Flacon fermé (bouchon)','Sealed flask (stopper)'])}</button><button class="tog" id="lvO">${T(['Flacon ouvert','Open flask'])}</button></div><div class="lr"><button class="btn" id="lvGo">${T(['Verser le bicarbonate','Pour the baking soda'])}</button><button class="tog" id="lvR">${T(['Recommencer','Reset'])}</button></div><p style="color:var(--mut);font-weight:700;font-size:14px;margin:0">${T(['Flacon 180,00 g + vinaigre 50,00 g + bicarbonate 1,00 g. Les petites molécules grises et rouges sont du CO₂ (1 carbone, 2 oxygènes).','Flask 180.00 g + vinegar 50.00 g + baking soda 1.00 g. The small grey-and-red molecules are CO₂ (1 carbon, 2 oxygens).'])}</p></div>`;
+ const q=s=>ui.querySelector(s);
+ function setMode(c){if(run)return;closed=c;q('#lvC').classList.toggle('on',c);q('#lvO').classList.toggle('on',!c);stop.visible=c;GS.forEach(s=>s.on=false);tick();hud()}
+ function hud(){lcdDraw(m0-lost);ctx.hud(`<span class="hb big">${fmt(m0-lost)} g</span><span class="hb">${closed?T(['Système fermé','Closed system']):T(['Système ouvert','Open system'])}</span>${closed?`<span class="hb">${T(['Pression','Pressure'])} <span style="display:inline-block;width:70px;height:10px;border-radius:5px;background:#ffffff22;vertical-align:middle"><span style="display:block;height:100%;width:${Math.round(pr*100)}%;background:var(--bad);border-radius:5px"></span></span></span>`:''}${!closed&&lost>.0005&&S.age!=='k'?`<span class="hb">Δm = −${fmt(lost,3)} g</span>`:''}`)}
+ function reset(){run=false;t=0;lost=0;pr=0;cup.rotation.z=0;cup.position.set(0,.55,0);B.forEach(b=>b.s=0);GS.forEach(s=>s.on=false);q('#lvGo').disabled=false;hud()}
+ q('#lvC').onclick=()=>setMode(true);q('#lvO').onclick=()=>setMode(false);q('#lvR').onclick=reset;
+ q('#lvGo').onclick=()=>{if(run)return;reset();run=true;q('#lvGo').disabled=true;tick()};
+ hud();let dd=0;const dm=new THREE.Object3D(),tq=new THREE.Quaternion(),ax=new V3(),oA=new V3(.13,0,0),oB=new V3(-.13,0,0);
+ return{update(dt,time){
+  if(ctx.demo){dd+=dt;if(dd>1.5&&!run&&t===0)run=true}
+  if(run){t+=dt;cup.rotation.z=Math.min(1.9,t*3);cup.position.x=Math.min(.25,t*.6);
+   const rate=t>.6?Math.exp(-(t-.6)/1.3):0;
+   if(!closed)lost=LOSS*(1-Math.exp(-Math.max(0,t-.6)/1.3));else pr=Math.min(1,(1-rate)*.85);
+   B.forEach(b=>{if(b.s<=0&&Math.random()<rate*.5){b.p.set((Math.random()-.5)*1.2,-1.05,(Math.random()-.5)*1.2);b.s=.03+Math.random()*.05}});
+   if(t>6&&run){run=false;if(!ctx.demo){ctx.hit(closed?'closed':'open');if(!closed)ctx.hit('read')}q('#lvGo').disabled=false}
+   hud()}
+  B.forEach((b,i)=>{if(b.s>0){b.p.y+=dt*(1.4+b.s*8);if(b.p.y>-.5){b.s=0;if(Math.random()<.55)spawnGas(b.p.x*.8,b.p.z*.8)}}dm.quaternion.identity();dm.position.copy(b.p);dm.scale.setScalar(Math.max(b.s,.0001));dm.updateMatrix();bub.setMatrixAt(i,dm.matrix)});bub.instanceMatrix.needsUpdate=true;
+  GS.forEach((s,i)=>{if(s.on){s.t+=dt;s.v.x+=(Math.random()-.5)*dt*6;s.v.y+=(Math.random()-.5)*dt*6;s.v.z+=(Math.random()-.5)*dt*6;const L=s.v.length();if(L>1.4)s.v.multiplyScalar(1.4/L);s.p.addScaledVector(s.v,dt);
+    if(closed||s.p.y<.93){const r=Math.hypot(s.p.x,s.p.z),lim=rAt(s.p.y)-.12;if(r>lim){const k=lim/r;s.p.x*=k;s.p.z*=k;s.v.x*=-1;s.v.z*=-1}}
+    if(closed){if(s.p.y>.8){s.p.y=.8;s.v.y=-Math.abs(s.v.y)}if(s.p.y<-.44){s.p.y=-.44;s.v.y=Math.abs(s.v.y)}}
+    else{if(s.p.y<-.44){s.p.y=-.44;s.v.y=Math.abs(s.v.y)}if(s.p.y>.6)s.v.y=Math.max(s.v.y,.7);if(s.p.y>3.4||s.t>10)s.on=false}
+    const w=s.w.length();if(w>1e-4){tq.setFromAxisAngle(ax.copy(s.w).multiplyScalar(1/w),w*dt);s.q.premultiply(tq)}}
+   const sc=s.on?1:0;dm.quaternion.identity();dm.position.copy(s.p);dm.scale.setScalar(.07*sc+.0001);dm.updateMatrix();Cm.setMatrixAt(i,dm.matrix);dm.scale.setScalar(.065*sc+.0001);dm.position.copy(oA).applyQuaternion(s.q).add(s.p);dm.updateMatrix();Om2.setMatrixAt(i*2,dm.matrix);dm.position.copy(oB).applyQuaternion(s.q).add(s.p);dm.updateMatrix();Om2.setMatrixAt(i*2+1,dm.matrix)});
+  Cm.instanceMatrix.needsUpdate=true;Om2.instanceMatrix.needsUpdate=true;
+ },endDemo(){reset()}};
+};
+
+/* ---- Equation balancer : atoms fly across the arrow ---- */
+const FORM={H2:{H:2},O2:{O:2},H2O:{H:2,O:1},CH4:{C:1,H:4},CO2:{C:1,O:2},N2:{N:2},NH3:{N:1,H:3},Fe:{Fe:1},Fe2O3:{Fe:2,O:3},C3H8:{C:3,H:8}};
+const RX=[{s:[['H2',0],['O2',0],['H2O',1]],n:['Formation de l\'eau','Formation of water']},{s:[['CH4',0],['O2',0],['CO2',1],['H2O',1]],n:['Combustion du méthane','Combustion of methane']},{s:[['N2',0],['H2',0],['NH3',1]],n:['Synthèse de l\'ammoniac','Synthesis of ammonia']},{s:[['Fe',0],['O2',0],['Fe2O3',1]],n:['Rouille du fer','Rusting of iron']},{s:[['C3H8',0],['O2',0],['CO2',1],['H2O',1]],n:['Combustion du propane','Combustion of propane'],l:1}];
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+LABS.equations=ctx=>{
+ const {scene,cam,ui}=ctx;cam.position.set(0,.4,7.4);
+ const g=new THREE.Group();scene.add(g);const fg=new THREE.Group();scene.add(fg);let ri=0,co=RX[0].s.map(()=>1),done=false,fly=null;
+ const arM=PM(0xffd23f,{emissive:0xffa000,emissiveIntensity:1});const arrow=new THREE.Group();const sh=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1,12),arM);sh.rotation.z=Math.PI/2;arrow.add(sh);const hd=new THREE.Mesh(new THREE.ConeGeometry(.16,.35,20),arM);hd.rotation.z=-Math.PI/2;hd.position.x=.6;arrow.add(hd);scene.add(arrow);
+ const avail=RX.map((r,i)=>i).filter(i=>RX[i].l!==1||S.age==='l');
+ function molecule(f){const grp=new THREE.Group();const list=[];for(const[e,k]of Object.entries(FORM[f]))for(let i=0;i<k;i++)list.push(e);const c=list.find(e=>e!=='H'&&e!=='O')||list[0];const ci=list.indexOf(c);const rest=list.filter((_,i)=>i!==ci);
+  const addA=(e,p)=>{const m=new THREE.Mesh(sphG,amat(e));m.scale.setScalar(AT[e].r*.55);m.position.copy(p);m.userData.e=e;grp.add(m)};addA(c,new V3());rest.forEach((e,i)=>{const a=i/rest.length*6.283;addA(e,new V3(Math.cos(a)*.3,Math.sin(a)*.3,0))});return grp}
+ function build(){while(g.children.length)g.remove(g.children[0]);const r=RX[ri].s;const L=r.filter(x=>!x[1]),Rr=r.filter(x=>x[1]);
+  const col=(arr,side)=>arr.forEach((sp,j)=>{const k=co[r.indexOf(sp)];const x0=side*(1.2+j*1.35);for(let i=0;i<k;i++){const m=molecule(sp[0]);m.position.set(x0,(k-1)*.375-i*.75,0);m.userData.b=Math.random()*6;m.userData.side=side>0?1:0;g.add(m)}});
+  col(L.slice().reverse(),-1);col(Rr,1)}
+ function startFly(){g.updateMatrixWorld(true);const src={},dst={};g.children.forEach(m=>m.children.forEach(a=>{const Lx=m.userData.side?dst:src;(Lx[a.userData.e]=Lx[a.userData.e]||[]).push(a.getWorldPosition(new V3()))}));const list=[];
+  for(const e in src)src[e].forEach((w,i)=>{const d=(dst[e]||[])[i];if(!d)return;const mm=new THREE.Mesh(sphG,amat(e));mm.scale.setScalar(AT[e].r*.55);mm.position.copy(w);fg.add(mm);list.push({mm,a:w,b:d,sw:Math.random()*6.283})});
+  g.children.forEach(m=>m.visible=false);fly={t:0,list}}
+ function stopFly(){if(!fly)return;fly.list.forEach(f=>fg.remove(f.mm));fly=null;g.children.forEach(m=>m.visible=true)}
+ function counts(){const r=RX[ri].s,L={},R={};r.forEach((sp,i)=>{for(const[e,k]of Object.entries(FORM[sp[0]])){const t=sp[1]?R:L;t[e]=(t[e]||0)+k*co[i]}});return{L,R}}
+ function render(){stopFly();const r=RX[ri].s;const{L,R}=counts();const els=[...new Set([...Object.keys(L),...Object.keys(R)])];const bal=els.every(e=>L[e]===R[e]);const red=co.reduce(gcd)===1;
+  q('#eqF').innerHTML=r.map((sp,i)=>`${i&&r[i-1][1]===sp[1]?'<span class="f">+</span>':''}${i&&r[i-1][1]!==sp[1]?'<span class="f">→</span>':''}<div class="sp2"><div class="stp"><button data-i="${i}" data-d="1" aria-label="+">+</button></div><span class="f"><b style="color:var(--acc)">${co[i]>1?co[i]:''}</b> ${sub(sp[0])}</span><div class="stp"><button data-i="${i}" data-d="-1" aria-label="-">−</button></div></div>`).join('');
+  q('#eqT').innerHTML=`<tr><th></th><th>${T(['Réactifs','Reactants'])}</th><th>${T(['Produits','Products'])}</th><th></th></tr>`+els.map(e=>`<tr><td>${e}</td><td>${L[e]||0}</td><td>${R[e]||0}</td><td style="color:${L[e]===R[e]?'var(--ok)':'var(--bad)'}">${L[e]===R[e]?'✓':'✗'}</td></tr>`).join('');
+  ctx.hud(`<span class="hb">${T(RX[ri].n)}</span><span class="hb" style="color:${bal?(red?'var(--ok)':'var(--acc)'):'var(--mut)'}">${bal?(red?T(['Équilibrée ! Regarde les atomes changer de partenaire','Balanced! Watch the atoms swap partners']):T(['Équilibrée, mais simplifie les coefficients','Balanced, but simplify the coefficients'])):T(['Pas encore équilibrée','Not balanced yet'])}</span>`);
+  build();const now=bal&&red;if(now&&!done){if(!ctx.demo)ctx.hit('r'+ri);startFly()}done=now}
+ ui.innerHTML=`<div class="lc"><div class="lr" id="eqS">${avail.map(i=>`<button class="tog${i===ri?' on':''}" data-r="${i}">${i+1}</button>`).join('')}</div><div class="eq" id="eqF"></div><table class="cnt" id="eqT"></table></div>`;
+ const q=s=>ui.querySelector(s);
+ q('#eqS').onclick=e=>{const b=e.target.closest('button');if(!b)return;ri=+b.dataset.r;co=RX[ri].s.map(()=>1);done=false;ui.querySelectorAll('#eqS button').forEach(x=>x.classList.toggle('on',x===b));tick();render()};
+ q('#eqF').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,d=+b.dataset.d;co[i]=Math.max(1,Math.min(9,co[i]+d));tick();render()};
+ render();let dd=0;
+ return{update(dt,time){
+  if(ctx.demo){dd+=dt;if(dd>1.4&&co[2]===1){co=[2,1,2];render()}}
+  g.children.forEach(m=>{m.rotation.y+=dt*.8;m.position.z=Math.sin(time*2+m.userData.b)*.08});
+  if(fly){fly.t+=dt/1.9;const u=Math.min(1,fly.t),k=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2,s=Math.sin(Math.PI*k);fly.list.forEach(f=>{f.mm.position.lerpVectors(f.a,f.b,k);f.mm.position.y+=s*1.1;f.mm.position.z+=s*Math.cos(f.sw)*.9;f.mm.position.x+=s*Math.sin(f.sw)*.4});arM.emissiveIntensity=1+4*Math.sin(Math.PI*u);if(u>=1){stopFly();burst();ding()}}
+ },endDemo(){stopFly();co=RX[ri].s.map(()=>1);done=false;render()}};
+};
+
+/* ================= MISSION FLOW ================= */
+function wipe(){const w=$('wipe');w.classList.remove('go');void w.offsetWidth;w.classList.add('go')}
+let RUN=null;
+const STEPS=[['Découvre','Discover'],['Expérimente','Experiment'],['Comprends','Understand'],['Défi','Challenge']];
+function openMission(id){
+ const m=MS[id];hush();RUN={id,m,step:0,pred:null,goals:m.goals.filter(g=>g.a.includes(S.age)).map(g=>({...g,ok:false})),demoDone:false,time:0};
+ document.documentElement.style.setProperty('--tc',THEMES[m.th].c);
+ $('pl').hidden=true;$('gal').hidden=true;$('labels').style.display='none';$('mis').hidden=false;
+ $('mTh').textContent=T(THEMES[m.th].n);$('mT').textContent=T(m.title);
+ mode='lab';gc.enabled=false;$('stage').appendChild(cvs);
+ while(LAB.scene.children.length>LAB.base)LAB.scene.remove(LAB.scene.children[LAB.base]);LAB.fx=[];
+ LAB.ctl?.dispose();LAB.ctl=new OrbitControls(LAB.cam,cvs);LAB.ctl.enableDamping=true;LAB.ctl.enablePan=false;LAB.ctl.minDistance=2.5;LAB.ctl.maxDistance=14;LAB.ctl.target.set(0,0,0);
+ const ui=el('div');
+ const ctx={scene:LAB.scene,cam:LAB.cam,ui,demo:true,hud:h=>{$('hud').innerHTML=h},hit:k=>{const g=RUN.goals.find(x=>x.k===k);if(!g||g.ok)return;g.ok=true;toast('✓ '+T(g.t));ding();burst();burst();if(RUN.step===1)renderStep()}};
+ RUN.ctx=ctx;RUN.ui=ui;RUN.lab=LABS[m.lab](ctx);LAB.intro={t:0,end:LAB.cam.position.clone(),from:LAB.cam.position.clone().multiplyScalar(2.6).add(new V3(2.5,3,0))};LAB.cam.position.copy(LAB.intro.from);LAB.ctl.addEventListener('start',()=>{LAB.intro=null});LAB.ctl.update();wipe();resize();renderSteps();renderStep();
+ if(S.voice)say(T(m.intro[S.age]));
+}
+function closeMission(){hush();RUN=null;$('mis').hidden=true;$('nb').hidden=true;LAB.ctl?.dispose();LAB.ctl=null;mode='gal';$('gl').appendChild(cvs);gc.enabled=true;$('labels').style.display='';resize();openPlanet(G.focus>=0?G.focus:0)}
+function renderSteps(){$('mSteps').innerHTML=STEPS.map((s,i)=>`<button class="${i===RUN.step?'on':''}" data-s="${i}">${i+1}. ${T(s)}</button>`).join('')}
+$('mSteps').onclick=e=>{const b=e.target.closest('button');if(b)goStep(+b.dataset.s)};
+function goStep(s){if(!RUN)return;if(s>0&&!RUN.demoDone){RUN.demoDone=true;RUN.ctx.demo=false;RUN.lab.endDemo?.()}RUN.step=s;hush();tick();renderSteps();renderStep();$('panel').scrollTop=0}
+const SPK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>';
+function renderStep(){const {m,step}=RUN,P=$('panel');P.innerHTML='';const A=S.age;
+ if(step===0){P.innerHTML=`<button class="listen" id="ls">${SPK}${T(['Écouter','Listen'])}</button><p>${T(m.intro[A])}</p><div class="card"><h3>${T(['Ta prédiction','Your prediction'])}</h3><p style="font-size:16px">${T(m.pred.q)}</p><div class="ans" id="pa">${m.pred.o.map((o,i)=>`<button data-i="${i}" class="${RUN.pred===i?'ok':''}">${T(o)}</button>`).join('')}</div></div><p style="color:var(--mut);font-size:14px">${T(["Observe l'animation et fais tourner la scène avec le doigt.","Watch the animation and spin the scene with your finger."])}</p><div class="nxt"><button class="btn" id="nx">${T(['Expérimenter','Experiment'])} →</button></div>`;
+  P.querySelector('#ls').onclick=()=>say(T(m.intro[A]));
+  P.querySelector('#pa').onclick=e=>{const b=e.target.closest('button');if(!b)return;RUN.pred=+b.dataset.i;tick();P.querySelectorAll('#pa button').forEach(x=>x.classList.toggle('ok',x===b));toast(T(['Prédiction notée ! Vérifie-la en expérimentant.','Prediction saved! Test it by experimenting.']))};
+  P.querySelector('#nx').onclick=()=>goStep(1)}
+ else if(step===1){const n=RUN.goals.filter(g=>g.ok).length;
+  P.appendChild(el('div','card',`<h3>${T(['Missions du labo','Lab missions'])} · ${n}/${RUN.goals.length}</h3><ul class="goals">${RUN.goals.map(g=>`<li class="${g.ok?'ok':''}"><i>${g.ok?'✓':''}</i><span>${T(g.t)}</span></li>`).join('')}</ul>`));
+  const c=el('div','card');c.appendChild(RUN.ui);P.appendChild(c);
+  const nx=el('div','nxt',`<button class="btn${n?'':' ghost'}" id="nx">${T(['Comprendre','Understand'])} →</button>`);P.appendChild(nx);nx.querySelector('#nx').onclick=()=>goStep(2)}
+ else if(step===2){const pr=RUN.pred;const right=pr===m.pred.c;
+  P.innerHTML=`<button class="listen" id="ls">${SPK}${T(['Écouter','Listen'])}</button><p>${T(m.exp[A])}</p><div class="card key"><h3>${T(['À retenir','Key idea'])}</h3><p style="margin:0">${T(m.key)}</p></div>${pr!=null?`<div class="card"><h3>${T(['Ta prédiction','Your prediction'])} : ${T(m.pred.o[pr])}</h3><p style="margin:0;color:${right?'var(--ok)':'var(--acc)'}">${right?T(["Bien vu ! L'expérience confirme ta prédiction.","Spot on! The experiment confirms your prediction."]):T(["L'expérience montre autre chose : ","The experiment shows something else: "])+T(m.pred.o[m.pred.c])+'.'}</p></div>`:''}<details class="card"><summary style="font-weight:800;cursor:pointer;min-height:32px">${T(['Sources scientifiques','Scientific sources'])}</summary><ul class="src">${m.src.map(s=>`<li>${s}</li>`).join('')}</ul></details><div class="nxt"><button class="btn" id="nx">${T(['Relever le défi','Take the challenge'])} →</button></div>`;
+  P.querySelector('#ls').onclick=()=>say(T(m.exp[A]));P.querySelector('#nx').onclick=()=>goStep(3);if(S.voice)say(T(m.exp[A]))}
+ else{const items=m.quiz.map((q,i)=>({q,i,id:RUN.id})).filter(x=>x.q.a.includes(A));runQuiz(P,items,res=>finish(res))}
+}
+function runQuiz(P,items,done){let k=0,ok=0;const show=()=>{if(k>=items.length){done({ok,n:items.length});return}const {q}=items[k];
+ P.innerHTML=`<p style="color:var(--mut);font-weight:800;margin:0 0 6px">${T(['Question','Question'])} ${k+1}/${items.length}</p><div class="card"><h3 style="font-size:21px">${T(q.q)}</h3></div><div class="ans" id="qa">${q.o.map((o,i)=>`<button data-i="${i}">${T(o)}</button>`).join('')}</div><div id="qw"></div>`;
+ if(S.voice)say(T(q.q));
+ P.querySelector('#qa').onclick=e=>{const b=e.target.closest('button');if(!b||P.dataset.lock)return;P.dataset.lock=1;const i=+b.dataset.i,good=i===q.c;const bs=P.querySelectorAll('#qa button');bs[q.c].classList.add('ok');if(!good)b.classList.add('no');
+  if(good){ok++;ding();S.xp+=5}else buzz();leitner(items[k].id,items[k].i,good);save();
+  P.querySelector('#qw').innerHTML=`<div class="card" style="margin-top:12px"><p style="margin:0"><b style="color:${good?'var(--ok)':'var(--bad)'}">${good?T(['Bravo !','Well done!']):T(['Pas tout à fait.','Not quite.'])}</b> ${q.w?T(q.w):''}</p></div><div class="nxt"><button class="btn" id="qn">${T(['Suivant','Next'])} →</button></div>`;
+  P.querySelector('#qn').onclick=()=>{delete P.dataset.lock;k++;show()}}};delete P.dataset.lock;show()}
+function leitner(m,i,good){const r=S.rev.find(x=>x.m===m&&x.i===i);const day=864e5,gap=[0,1,3,7,16,35];if(good){if(r){r.b=Math.min(5,r.b+1);r.d=Date.now()+gap[r.b]*day;if(r.b>=5)S.rev=S.rev.filter(x=>x!==r)}}else{if(r){r.b=1;r.d=Date.now()+day}else S.rev.push({m,i,b:1,d:Date.now()+day*.5})}}
+function finish({ok,n}){const g=RUN.goals.filter(x=>x.ok).length,G2=RUN.goals.length,pct=n?ok/n:1;const st=(g>0?1:0)+(pct>=.6?1:0)+(pct===1&&g===G2?1:0);
+ S.xp+=g*10;const prev=S.done[RUN.id]||0;S.done[RUN.id]=Math.max(prev,st);save();burst();burst();ding();
+ const th=THEMES[RUN.m.th];const list=th.m.filter(e=>typeof e==='string'&&MS[e].ages.includes(S.age));const nx=list[list.indexOf(RUN.id)+1];
+ $('panel').innerHTML=`<div class="res"><h2 style="font-size:32px">${T(['Mission accomplie !','Mission complete!'])}</h2><div class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</div><p>${T(['Labo','Lab'])} : ${g}/${G2} · ${T(['Défi','Challenge'])} : ${ok}/${n}</p><p style="color:var(--mut)">${st<3?T(['Refais le labo et le défi pour gagner 3 étoiles. Les questions ratées reviendront dans tes révisions.','Redo the lab and challenge to earn 3 stars. Missed questions will come back in your reviews.']):T(['Parfait ! Tu maîtrises cette mission.','Perfect! You have mastered this mission.'])}</p><div class="nxt" style="justify-content:center">${nx?`<button class="btn" id="fn">${T(['Mission suivante','Next mission'])} →</button>`:''}<button class="btn ghost" id="fb">${T(['Retour à la planète','Back to the planet'])}</button></div></div>`;
+ if(S.voice)say(T(['Mission accomplie !','Mission complete!']));
+ $('fb').onclick=closeMission;if(nx)$('fn').onclick=()=>openMission(nx)}
+$('mBack').onclick=closeMission;
+$('mSay').onclick=()=>{S.voice=!S.voice;save();$('mSay').classList.toggle('on',S.voice);if(!S.voice)hush();else toast(T(['Voix activée','Voice on']))};
+
+/* ================= PLANET SCREEN ================= */
+function openPlanet(i){G.focus=i;gc.autoRotate=false;const th=THEMES[i];document.documentElement.style.setProperty('--tc',th.c);$('pcard').hidden=true;$('gal').hidden=true;$('labels').style.display='none';$('pl').hidden=false;planetView(i);tick();
+ $('plT').textContent=T(th.n);const pn=playableCount(th),dn=doneCount(th);$('plP').style.width=(pn?dn/pn*100:0)+'%';
+ $('plS').textContent=`${th.m.length} missions · ${pn} ${T(['jouables','playable'])} · ${dn} ${T(['terminées','completed'])} · ${T(AG[S.age])}`;
+ const due=S.rev.filter(r=>r.d<=Date.now()&&MS[r.m]&&MS[r.m].th===i);const rv=$('plRev');rv.hidden=!due.length;rv.textContent=T(['Révisions : ','Reviews: '])+due.length;rv.style.cursor='pointer';rv.onclick=()=>review(due);
+ const lvl=['★','★★','★★★'];
+ $('plList').innerHTML=th.m.map((e,k)=>{const pm=typeof e==='string'?MS[e]:null;const lv=pm?pm.lvl:e[2];const ages=pm?pm.ages:['ktl','tl','l'][lv-1];const okA=ages.includes(S.age);const st=pm&&S.done[e]||0;
+  const cls=pm?(okA?'play'+(st?' done':''):'age'):'soon';const status=pm?(okA?(st?'★'.repeat(st)+'☆'.repeat(3-st):T(['Nouvelle mission','New mission'])):T(ages[0]==='t'?['Dès 13 ans','From age 13']:['Dès 16 ans','From age 16'])):T(['En préparation','Coming soon']);
+  return`<li class="node ${k%2?'r ':''}${cls}" data-m="${pm&&okA?e:''}"><span class="dot">${pm?(st?'★'.repeat(st):k+1):'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'}</span><span class="nt"><b>${T(pm?pm.title:e)}</b><small><span class="lv">${lvl[lv-1]}</span> · ${status}</small></span></li>`}).join('')}
+$('plList').onclick=e=>{const n=e.target.closest('.node');if(n&&n.dataset.m)openMission(n.dataset.m)};
+$('plBack').onclick=()=>{$('pl').hidden=true;$('gal').hidden=false;$('labels').style.display='';unfocus();refreshLabels()};
+function review(due){const items=due.map(r=>({q:MS[r.m].quiz[r.i],i:r.i,id:r.m}));modal(`<h2>${T(['Révisions','Review'])}</h2><div id="rvq"></div>`);runQuiz($('rvq'),items,({ok,n})=>{$('rvq').innerHTML=`<div class="res"><div class="stars">${ok}/${n}</div><p>${T(['Les réponses justes reviendront plus tard, de plus en plus espacées.','Correct answers will come back later, at growing intervals.'])}</p><div class="nxt" style="justify-content:center"><button class="btn" id="rvx">OK</button></div></div>`;$('rvx').onclick=()=>{closeModal();openPlanet(G.focus)}})}
+
+/* ================= MODAL / SETTINGS / ONBOARDING ================= */
+function modal(h){$('mdb').innerHTML=h;$('md').hidden=false}
+function closeModal(){$('md').hidden=true;hush()}
+$('md').addEventListener('click',e=>{if(e.target.id==='md')closeModal()});
+function settings(){const opt=(k,v,lbl)=>`<button class="opt${S[k]===v?' sel':''}" data-k="${k}" data-v="${v}">${lbl}</button>`;
+ modal(`<h2>${T(['Réglages','Settings'])}</h2><h3>${T(['Langue','Language'])}</h3><div class="seg">${opt('lang','fr','Français')}${opt('lang','en','English')}</div><h3>${T(['Âge','Age'])}</h3><div class="seg">${['k','t','l'].map(a=>opt('age',a,T(AG[a]))).join('')}</div><h3>${T(['Voix off','Narration'])}</h3><div class="seg">${opt('voice',true,T(['Activée','On']))}${opt('voice',false,T(['Coupée','Off']))}</div><h3>${T(['Mode stylet','Stylus mode'])}</h3><p style="color:var(--mut);margin:0 0 6px;font-size:14px">${T(['Carnet sensible à la pression ; la paume posée sur l\'écran est ignorée.','Pressure-sensitive notebook; a palm resting on the screen is ignored.'])}</p><div class="seg">${opt('stylus',true,T(['Activé','On']))}${opt('stylus',false,T(['Désactivé','Off']))}</div><h3>${T(['Qualité graphique','Graphics quality'])}</h3><div class="seg">${opt('q','auto',T(['Auto (adaptative)','Auto (adaptive)']))}${opt('q','max',T(['Maximum','Maximum']))}${opt('q','eco',T(['Économie','Battery saver']))}</div><details class="card"><summary style="font-weight:800;cursor:pointer">${T(['Méthode pédagogique et sources','Teaching method and sources'])}</summary><p style="font-size:15px;color:var(--mut)">${T(['Chaque mission suit le cycle Découvrir → Prédire → Expérimenter → Comprendre → Se tester, puis les questions ratées reviennent en révision espacée.','Each mission follows Discover → Predict → Experiment → Understand → Test yourself, then missed questions return in spaced review.'])}</p><ul class="src">${METHOD.map(s=>`<li>${T(s)}</li>`).join('')}</ul></details><div class="nxt"><button class="btn ghost" id="rst">${T(['Effacer ma progression','Erase my progress'])}</button><button class="btn" id="sOk">OK</button></div>`);
+ $('mdb').querySelectorAll('.opt').forEach(b=>b.onclick=()=>{let v=b.dataset.v;if(v==='true')v=true;if(v==='false')v=false;S[b.dataset.k]=v;save();tick();if(b.dataset.k==='q'){Q.lvl=0;applyQ()}settings();refreshLabels();applyLang()});
+ $('sOk').onclick=closeModal;$('rst').onclick=()=>{$('rst').outerHTML=`<button class="btn ghost" id="rst2" style="color:var(--bad)">${T(['Confirmer l\'effacement','Confirm erase'])}</button>`;$('rst2').onclick=()=>{S.done={};S.coll=[];S.rev=[];S.xp=0;save();closeModal();refreshLabels()}}}
+$('gSet').onclick=settings;
+function applyLang(){document.documentElement.lang=S.lang||'fr'}
+function onboarding(){const sel={lang:S.lang,age:S.age,stylus:S.stylus};
+ const draw=()=>{const L=sel.lang==='en'?1:0;const t=a=>a[L];
+  $('obT').textContent=t(["Le Labo de l'Univers","The Universe Lab"]);$('obS').textContent=t(['Explore la science planète par planète : expériences 3D, voix off et défis.','Explore science planet by planet: 3D experiments, narration and challenges.']);
+  $('obA').textContent=t(['Ton âge','Your age']);$('obP').textContent=t(['Tu utilises un stylet ?','Do you use a stylus?']);$('obGo').textContent=t(['Décoller !','Lift off!']);
+  $('obLang').innerHTML=[['fr','Français'],['en','English']].map(([v,l])=>`<button class="opt${sel.lang===v?' sel':''}" data-k="lang" data-v="${v}">${l}</button>`).join('');
+  $('obAge').innerHTML=[['k',['Explorateur','Explorer']],['t',['Chercheur','Researcher']],['l',['Scientifique','Scientist']]].map(([v,n])=>`<button class="opt${sel.age===v?' sel':''}" data-k="age" data-v="${v}">${t(n)}<small>${t(AG[v])}</small></button>`).join('');
+  $('obPen').innerHTML=[[true,['Oui, stylet','Yes, stylus']],[false,['Non, le doigt','No, finger']]].map(([v,n])=>`<button class="opt${sel.stylus===v?' sel':''}" data-k="stylus" data-v="${v}">${t(n)}</button>`).join('');
+  $('obGo').disabled=!(sel.lang&&sel.age)};
+ $('onb').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;let v=b.dataset.v;if(v==='true')v=true;if(v==='false')v=false;sel[b.dataset.k]=v;tick();draw()};
+ $('obGo').onclick=()=>{Object.assign(S,sel);save();applyLang();$('onb').hidden=true;$('gal').hidden=false;refreshLabels();warp(2.8);say(T(["Bienvenue dans le Labo de l'Univers ! Chaque planète est un thème scientifique. Touche-en une pour commencer.","Welcome to the Universe Lab! Each planet is a science theme. Tap one to begin."]))};
+ $('onb').hidden=false;draw()}
+
+/* ================= NOTEBOOK (stylus) ================= */
+const NB={ctx:null,col:'#ffd23f',w:4,er:false,pen:false,draw:null,store:{}};
+{const c=$('nbc');NB.ctx=c.getContext('2d');
+ const fit=()=>{const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio,2);const img=c.width?NB.ctx.getImageData(0,0,c.width,c.height):null;c.width=r.width*d;c.height=r.height*d;NB.ctx.setTransform(d,0,0,d,0,0);NB.ctx.lineCap='round';NB.ctx.lineJoin='round';if(img)NB.ctx.putImageData(img,0,0)};
+ new ResizeObserver(()=>{if(!$('nb').hidden)fit()}).observe(c);
+ const ok=e=>{if(e.pointerType==='pen')NB.pen=true;return!(S.stylus&&NB.pen&&e.pointerType==='touch')};
+ const pt=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pointerType==='pen'?(e.pressure||.5):.5]};
+ c.addEventListener('pointerdown',e=>{if(!ok(e))return;c.setPointerCapture(e.pointerId);NB.draw={id:e.pointerId,last:pt(e)}});
+ c.addEventListener('pointermove',e=>{if(!NB.draw||NB.draw.id!==e.pointerId)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];const x=NB.ctx;
+  for(const ev of evs){const p=pt(ev);x.globalCompositeOperation=NB.er?'destination-out':'source-over';x.strokeStyle=NB.col;x.lineWidth=(NB.er?NB.w*5:NB.w)*(.35+p[2]*1.3);x.beginPath();x.moveTo(NB.draw.last[0],NB.draw.last[1]);x.lineTo(p[0],p[1]);x.stroke();NB.draw.last=p}});
+ const end=e=>{if(NB.draw&&NB.draw.id===e.pointerId)NB.draw=null};c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
+ const cols=['#ffd23f','#ffffff','#5ef0ff','#ff6bb0','#7dff8a'];
+ const bar=()=>{$('nbBar').innerHTML=cols.map(k=>`<button class="sw${!NB.er&&NB.col===k?' on':''}" style="background:${k}" data-c="${k}" aria-label="${k}"></button>`).join('')+`<button class="ib${NB.w===2?' on':''}" data-w="2" aria-label="fin">·</button><button class="ib${NB.w===5?' on':''}" data-w="5" aria-label="moyen">●</button><button class="ib${NB.er?' on':''}" data-e="1" aria-label="gomme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20H7L3 16l10-10 7 7-6 6"/></svg></button><button class="ib" data-x="1" aria-label="effacer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button><button class="btn" data-q="1">OK</button>`};
+ $('nbBar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.c){NB.col=d.c;NB.er=false}if(d.w)NB.w=+d.w;if(d.e)NB.er=!NB.er;if(d.x){const r=c.getBoundingClientRect();NB.ctx.clearRect(0,0,r.width,r.height)}if(d.q){if(RUN)NB.store[RUN.id]=c.toDataURL();$('nb').hidden=true;$('mPen').classList.remove('on');return}tick();bar()};
+ $('mPen').onclick=()=>{if(!$('nb').hidden){if(RUN)NB.store[RUN.id]=c.toDataURL();$('nb').hidden=true;$('mPen').classList.remove('on');return}$('nb').hidden=false;$('mPen').classList.add('on');NB.ctx.setTransform(1,0,0,1,0,0);NB.ctx.clearRect(0,0,c.width,c.height);c.width=0;fit();
+  $('nbTitle').textContent=T(['Carnet de labo : note, dessine, schématise','Lab notebook: write, draw, sketch'])+(S.stylus?T([' · stylet',' · stylus']):'');bar();
+  const src=RUN&&NB.store[RUN.id];if(src){const im=new Image();im.onload=()=>{const r=c.getBoundingClientRect();NB.ctx.drawImage(im,0,0,r.width,r.height)};im.src=src}}}
+
+/* ================= LOOP ================= */
+const clock=new THREE.Clock();let fpsT=0,fpsN=0;const LV=new V3();
+function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);
+ fpsT+=dt;fpsN++;if(fpsT>2.5){const f=fpsN/fpsT;fpsT=0;fpsN=0;if(S.q==='auto'&&!document.hidden&&f<40&&Q.lvl<2){Q.lvl++;applyQ()}}
+ if(mode==='gal'){G.t+=dt;G.sunMat.uniforms.t.value=G.t;G.spiral.rotation.y+=dt*.01;G.belt.rotation.y+=dt*.02;if(G.ico){G.ico.rotation.x+=dt;G.ico.rotation.z+=dt*.7}
+  G.pl.forEach(p=>{if(G.focus<0)p.a+=p.sp*dt;p.grp.position.set(Math.cos(p.a)*p.R,Math.sin(p.a*2)*.25,Math.sin(p.a)*p.R);p.mesh.rotation.y+=dt*.25;p.emb.rotation.y+=dt*.6;if(p.clouds)p.clouds.rotation.y+=dt*.32});
+  if(G.focus>=0){const p=G.pl[G.focus];G.halo.visible=true;G.halo.position.copy(p.grp.position);const s=p.grp.scale.x*3.3*(1+.05*Math.sin(G.t*3));G.halo.scale.set(s,s,1)}else G.halo.visible=false;
+  shootUpdate(dt);
+  if(WARP.t>=0)warpUpdate(dt);
+  else{if(G.tw){G.tw.t=Math.min(1,G.tw.t+dt/1.3);const k=1-Math.pow(1-G.tw.t,3);G.cam.position.lerpVectors(G.tw.from,G.tw.to,k);gc.target.lerpVectors(G.tw.ft,G.tw.tt,k);if(G.tw.t>=1)G.tw=null}gc.update()}
+  RP.scene=G.scene;RP.camera=G.cam;comp.render();
+  if($('labels').style.display!=='none'){const w=innerWidth,h=innerHeight,warping=WARP.t>=0;document.querySelectorAll('.plab').forEach((b,i)=>{const p=G.pl[i];LV.copy(p.grp.position);LV.y-=p.grp.scale.x*1.3;LV.project(G.cam);const vis=!warping&&LV.z<1&&(G.focus<0||G.focus===i);b.style.opacity=vis?1:0;b.style.pointerEvents=vis?'auto':'none';b.style.transform=`translate(${(LV.x*.5+.5)*w}px,${(-LV.y*.5+.5)*h}px) translate(-50%,0)`})}}
+ else if(RUN){RUN.time+=dt;RUN.lab.update(dt,RUN.time);fxUpdate(dt);LAB.dust.rotation.y+=dt*.02;
+  if(LAB.intro){LAB.intro.t+=dt/1.5;const u=Math.min(1,LAB.intro.t),k=1-Math.pow(1-u,3);LAB.cam.position.lerpVectors(LAB.intro.from,LAB.intro.end,k);if(u>=1)LAB.intro=null}
+  LAB.ctl.update();RP.scene=LAB.scene;RP.camera=LAB.cam;comp.render()}}
+/* boot */
+READY=true;applyLang();refreshLabels();applyQ();loop();
+$('mSay').classList.toggle('on',S.voice);
+if(!S.lang||!S.age)onboarding();else{$('gal').hidden=false;warp(2)}
+}
+</script>
+</body>
+</html>
